@@ -380,6 +380,8 @@ html,body{max-width:100%;overflow-x:clip}
 .seg legend span{border:0;padding:0;background:none;display:inline;font-weight:600}
 .alertbar{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:0;border-left:5px solid var(--s-open);background:color-mix(in srgb,var(--s-open) 13%,var(--surface));color:var(--text);border-radius:10px;padding:12px 14px;margin-bottom:14px}
 .alertbar b{color:var(--s-open)}.alertbar span{font-size:.88rem;color:var(--muted)}
+.alertbar.conf{border-left-color:var(--s-resolved);background:color-mix(in srgb,var(--s-resolved) 13%,var(--surface))}.alertbar.conf b{color:var(--s-resolved)}
+.panel.confirm{border-left:5px solid var(--s-resolved);margin-bottom:14px}.panel.confirm h2{margin-bottom:4px}.panel.confirm p{margin:0 0 12px}.confirm .cbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .thead .tid{font-size:1rem;font-weight:700;color:var(--brand);letter-spacing:.02em}
 .rp-sheet .bar{grid-template-columns:150px minmax(0,1fr) 28px}
 .rp-controls summary{cursor:pointer;font-size:1.02rem}
@@ -1086,10 +1088,73 @@ function todayKey(){return ymd(new Date())}
 function isOverdue(t){return isActive(t)&&!!t.due&&t.due<todayKey()}
 function isStale(t){return t.status==="open"&&!t.attendedAt&&(Date.now()-t.createdAt)>DAY}
 function isPending(t){return (t.status==="open"||t.status==="progress"||t.status==="hold")&&(Date.now()-t.createdAt)>DAY}
+/* a complaint that was marked Resolved and is still not Completed after 1 week: the requester is asked to choose Completed or Not fixed (reopen) */
+var CONFIRM_DAYS=7;
+function isConfirmDue(t){return t.status==="resolved"&&!!t.resolvedAt&&(Date.now()-t.resolvedAt)>=CONFIRM_DAYS*DAY}
+function confSnoozeMap(){try{return JSON.parse(ls.get("hd.confSnooze."+S.me.username)||"{}")||{}}catch(e){return {}}}
+function confSnoozed(t){var v=confSnoozeMap()[t.id];return !!v&&(Date.now()-v)<DAY}
+function myConfirm(t){return !!S.me&&t.createdBy===S.me.username&&isConfirmDue(t)}
+function confirmList(){return S.tickets.filter(function(t){return isStaff()?isConfirmDue(t):myConfirm(t)})}
+function confirmBar(){
+ if(!S.me)return "";
+ var n=confirmList().filter(function(t){return isStaff()||!confSnoozed(t)}).length;if(!n)return "";
+ return isStaff()
+  ?'<button class="alertbar conf" data-act="special" data-k="confirm"><b>'+n+' resolved complaint'+(n>1?"s":"")+' not completed after 1 week</b><span>The requester is reminded each week. Tap to see '+(n>1?"them":"it")+'.</span></button>'
+  :'<button class="alertbar conf" data-act="special" data-k="confirm"><b>'+n+' resolved complaint'+(n>1?"s":"")+' waiting for your answer</b><span>Is '+(n>1?"it":"it")+' fixed? Tap to choose Completed or Not fixed.</span></button>';
+}
+function confirmPanel(t){
+ if(!isConfirmDue(t)||!S.me)return "";
+ var days=Math.floor((Date.now()-t.resolvedAt)/DAY);
+ if(t.createdBy===S.me.username)
+  return '<div class="panel confirm"><h2>Is this problem fixed?</h2><p class="muted">This complaint was marked resolved '+days+' days ago. Please tell us if it is completed.</p><div class="cbtns"><button class="btn primary" data-act="confirmdone">Yes, mark as Completed</button><button class="btn" data-act="reopen">No, not fixed. Reopen</button><button class="link small" data-act="confirmlater">Remind me tomorrow</button></div></div>';
+ if(isStaff())
+  return '<div class="panel confirm"><h2>Resolved but not completed</h2><p class="muted">Resolved '+days+' days ago and the requester has not confirmed yet. Complete it if you have confirmed it is fixed.</p><div class="cbtns"><button class="btn primary" data-act="quick" data-s="closed">Complete</button></div></div>';
+ return "";
+}
+function confirmToast(){
+ if(!S.me||isStaff()||S.confShown)return;
+ if(!confirmList().filter(function(t){return !confSnoozed(t)}).length)return;
+ S.confShown=true;buzz([40,80,40]);
+ toast("Reminder: you have resolved complaints waiting for your answer. Tap to choose Completed or Not fixed.",{kind:"new",ms:12000,special:"confirm"});
+}
+async function checkConfirm(){
+ if(!S.me||!isStaff()||!S.notifReady||S.confBusy)return;
+ var now=Date.now(),due=[];
+ S.tickets.forEach(function(t){
+  if(!isConfirmDue(t)||!t.createdBy||t.createdBy===S.me.username)return;
+  var k=Math.floor((now-t.resolvedAt)/(CONFIRM_DAYS*DAY)),id="conf-"+t.id+"-"+k;
+  if(!S.notifs.some(function(x){return x.id===id})&&!S.remPending[id])due.push({t:t,id:id,k:k});
+ });
+ if(!due.length)return;
+ S.confBusy=true;
+ try{
+  await new Promise(function(r){setTimeout(r,Math.floor(Math.random()*2500))});
+  due=due.filter(function(d){return !S.notifs.some(function(x){return x.id===d.id})});
+  var tok=Math.random().toString(36).slice(2)+Date.now().toString(36),written=[];
+  for(var i=0;i<due.length;i++){
+   var d=due[i],t=d.t,ref=S.db.doc("notifs/"+d.id);S.remPending[d.id]=1;
+   try{
+    var ex=await ref.get();if(ex.exists)continue;
+    await ref.set({ts:now,to:t.createdBy,text:"Is "+t.id+" fixed? It was resolved over 1 week ago. Please choose Completed or Not fixed. "+t.title,ticketId:t.id,kind:"confirm",by:"system",byName:"Reminder",tok:tok});
+    written.push(d);
+   }catch(e){delete S.remPending[d.id];if(!(e&&e.status===409))console.warn(e)}
+  }
+  if(!written.length)return;
+  var mine=written;
+  if(!API_MODE){
+   await new Promise(function(r){setTimeout(r,1200)});
+   mine=[];
+   for(var j=0;j<written.length;j++){var g=await S.db.doc("notifs/"+written[j].id).get();if(g.exists&&g.data().tok===tok)mine.push(written[j])}
+  }
+  mine.forEach(function(d){mailSafe("confirm",d.t,{by:"Helpdesk"});log("alert.confirm",d.t.id,"Asked the requester to confirm it is completed")});
+ }catch(e){console.warn(e)}
+ finally{S.confBusy=false}
+}
 function staleBar(){
- if(!isStaff())return "";
- var n=S.tickets.filter(isPending).length;if(!n)return "";
- return '<button class="alertbar" data-act="special" data-k="pending"><b>'+n+' complaint'+(n>1?"s":"")+' waiting over 1 day</b><span>Still open, in progress or on hold. Tap to see '+(n>1?"them":"it")+'.</span></button>';
+ var out=confirmBar();
+ if(!isStaff())return out;
+ var n=S.tickets.filter(isPending).length;if(!n)return out;
+ return out+'<button class="alertbar" data-act="special" data-k="pending"><b>'+n+' complaint'+(n>1?"s":"")+' waiting over 1 day</b><span>Still open, in progress or on hold. Tap to see '+(n>1?"them":"it")+'.</span></button>';
 }
 /* everybody who should get the reminder email: the helpdesk mailbox, every active technician and administrator, and cover technicians */
 function staleRecipients(){
@@ -1119,6 +1184,7 @@ function buildStaleMail(items){
 }
 async function checkStale(){
  if(!S.me||!isStaff()||!S.notifReady||S.staleBusy)return;
+ checkConfirm();
  var now=Date.now(),list=S.tickets.filter(isPending);
  if(list.length&&!S.staleShown){S.staleShown=true;buzz([40,80,40]);toast("Reminder: "+list.length+" complaint"+(list.length>1?"s":"")+" still open, in progress or on hold after more than 1 day. Tap to see.",{kind:"new",ms:12000,special:"pending"})}
  var due=[];
@@ -1260,12 +1326,12 @@ function syncBar(){
 function startSubs(){
  seenMap();
  S.dataReady=false;clearTimeout(S.dataT);S.dataT=setTimeout(function(){if(!S.dataReady){S.dataReady=true;render()}},6000);
- stopSubs();S.notifReady=false;S.staleShown=false;S.remPending={};S.syncErr="";if(isStaff())S.staleTimer=setInterval(checkStale,300000);if(isStaff()){S.inboxTimer=setInterval(processInbox,60000);setTimeout(processInbox,4000)}
+ stopSubs();S.notifReady=false;S.staleShown=false;S.confShown=false;S.remPending={};S.syncErr="";if(isStaff())S.staleTimer=setInterval(checkStale,300000);if(isStaff()){S.inboxTimer=setInterval(processInbox,60000);setTimeout(processInbox,4000)}
  S.unsubs.push(S.db.doc("settings/team").onSnapshot(function(sn){S.team=(sn.exists&&sn.data().staff)||[];S.teamPaused=(sn.exists&&sn.data().paused)||{};S.teamLoaded=true;syncTeam()},function(e){console.warn(e)}));
  S.unsubs.push(S.db.doc("settings/cover").onSnapshot(function(sn){S.cover=(sn.exists&&sn.data().items)||[];if(S.view==="accounts")renderContent()},function(e){console.warn(e)}));
  S.unsubs.push(S.db.doc("settings/hijri").onSnapshot(function(sn){var d=sn.exists?sn.data():{};hOff=typeof d.adj==="number"?d.adj:-1;hStarts=d.starts||{};try{localStorage.setItem("hd.hijri",JSON.stringify({adj:hOff,starts:hStarts}))}catch(e){}render()},function(e){console.warn(e)}));
  var tq=isStaff()?col("tickets").orderBy("createdAt","desc").limit(1000):col("tickets").where("createdBy","==",S.me.username);
- S.unsubs.push(watch(tq,function(s){S.tickets=s.docs.map(function(d){var x=d.data();x.id=d.id;x.category=normCat(x.category);return x});S.dataReady=true;clearTimeout(S.dataT);render();checkStale();tryOpenWanted()},"tickets"));
+ S.unsubs.push(watch(tq,function(s){S.tickets=s.docs.map(function(d){var x=d.data();x.id=d.id;x.category=normCat(x.category);return x});S.dataReady=true;clearTimeout(S.dataT);render();checkStale();confirmToast();tryOpenWanted()},"tickets"));
  S.unsubs.push(watch(col("notifs").orderBy("ts","desc").limit(150),function(s){
   var fresh=s.docs.map(function(d){var x=d.data();x.id=d.id;return x});
   var added=S.notifReady?fresh.filter(function(n){return !S.notifs.some(function(o){return o.id===n.id})}):[];
@@ -1463,7 +1529,7 @@ function statStrip(T,filterable){
 function pgDashStaff(){
  var T=S.tickets,act=T.filter(isActive);
  var unassigned=act.filter(function(t){return !t.assignedTo}).length,overdue=act.filter(isOverdue).length,urgent=act.filter(function(t){return t.priority==="urgent"}).length;
- var mine=act.filter(function(t){return t.assignedTo===S.me.username}).length,stale=T.filter(isStale).length,pend=T.filter(isPending).length;
+ var mine=act.filter(function(t){return t.assignedTo===S.me.username}).length,stale=T.filter(isStale).length,pend=T.filter(isPending).length,conf=T.filter(isConfirmDue).length;
  var res=T.filter(function(t){return t.resolvedAt&&t.createdAt});
  var avg=res.length?res.reduce(function(a,t){return a+(t.resolvedAt-t.createdAt)},0)/res.length:0;
  var avgTxt=!res.length?"No data yet":(avg<36e5*48?(avg/36e5).toFixed(1)+" hours":(avg/864e5).toFixed(1)+" days");
@@ -1493,6 +1559,7 @@ function pgDashStaff(){
  statStrip(T)+
  '<div class="grid2 mt"><section class="panel"><h2>Needs attention</h2>'+
   '<button class="attn'+(pend?" hot":"")+'" data-act="special" data-k="pending"><span>Open, in progress or on hold over 1 day</span><b>'+pend+'</b></button>'+
+  '<button class="attn'+(conf?" hot":"")+'" data-act="special" data-k="confirm"><span>Resolved over 1 week, not completed</span><b>'+conf+'</b></button>'+
   '<button class="attn'+(stale?" hot":"")+'" data-act="special" data-k="stale"><span>Open over 1 day, not attended</span><b>'+stale+'</b></button>'+
   '<button class="attn'+(unassigned?" hot":"")+'" data-act="special" data-k="unassigned"><span>Active complaints with no technician</span><b>'+unassigned+'</b></button>'+
   '<button class="attn'+(overdue?" hot":"")+'" data-act="special" data-k="overdue"><span>Past their expected completion</span><b>'+overdue+'</b></button>'+
@@ -1522,6 +1589,7 @@ function filtered(){
   if(S.f.special==="urgent"&&!(isActive(t)&&t.priority==="urgent"))return false;
   if(S.f.special==="stale"&&!isStale(t))return false;
   if(S.f.special==="pending"&&!isPending(t))return false;
+  if(S.f.special==="confirm"&&!(isStaff()?isConfirmDue(t):myConfirm(t)))return false;
   if(q&&(t.id+" "+fmtIds(t.id)+" "+t.title+" "+t.description+" "+t.createdByName+" "+(t.location||"")+" "+t.category).toLowerCase().indexOf(q)<0)return false;
   return true;
  }).sort(function(a,b){return (b.updatedAt||0)-(a.updatedAt||0)});
@@ -1530,8 +1598,8 @@ function pgTickets(noHead){
  var L=filtered();
  var chips=[["all","All"]].concat(STATUSES).map(function(s){var n=s[0]==="all"?S.tickets.length:S.tickets.filter(function(t){return t.status===s[0]}).length;
   return '<button class="chip'+(S.f.status===s[0]?" on":"")+'" data-act="chip" data-s="'+s[0]+'">'+s[1]+' '+n+'</button>'}).join("");
- var sp={unassigned:"Unassigned",overdue:"Overdue",urgent:"Urgent",stale:"Not attended 1 day+",pending:"Waiting over 1 day"};
- return (S.f.special==="stale"||S.f.special==="pending"?"":staleBar())+(noHead?'':'<div class="page-h"><h1>'+(isStaff()?"All complaints":"My complaints")+'</h1><div style="display:flex;gap:8px">'+
+ var sp={unassigned:"Unassigned",overdue:"Overdue",urgent:"Urgent",stale:"Not attended 1 day+",pending:"Waiting over 1 day",confirm:"Resolved over 1 week"};
+ return (S.f.special==="stale"||S.f.special==="pending"||S.f.special==="confirm"?"":staleBar())+(noHead?'':'<div class="page-h"><h1>'+(isStaff()?"All complaints":"My complaints")+'</h1><div style="display:flex;gap:8px">'+
   (isStaff()?'<button class="btn" data-act="exporttickets">'+ico("down")+'Export CSV</button>':'')+'<button class="btn primary" data-act="nav" data-v="new">'+ico("plus")+'New complaint</button></div></div>')+
  '<div class="filters chips">'+chips+'</div><div class="filters"><input class="q" id="f-q" data-filter="q" data-keep type="search" placeholder="Search by ID, title, person or place" value="'+esc(S.f.q)+'" aria-label="Search complaints">'+
   '<select id="f-prio" data-filter="prio" data-keep aria-label="Priority"><option value="all">All priorities</option>'+PRIORITIES.map(function(p){return '<option value="'+p[0]+'"'+(S.f.prio===p[0]?" selected":"")+'>'+p[1]+'</option>'}).join("")+'</select>'+
@@ -1589,7 +1657,7 @@ function pgTicket(){
  '</dl>';
  var reopen=(!staff&&mineT&&!isActive(t))?'<button class="btn" data-act="reopen">Reopen this complaint</button>':'';
  var composer=composerHTML(t,reopen);
- var main='<div class="tmain"><div class="panel"><div class="thead"><span class="tid">'+esc(t.id)+'</span><h1 translate="no">'+esc(t.title)+'</h1><div class="meta-line">'+pill(t.status)+prio(t.priority)+'</div></div>'+
+ var main='<div class="tmain">'+confirmPanel(t)+'<div class="panel"><div class="thead"><span class="tid">'+esc(t.id)+'</span><h1 translate="no">'+esc(t.title)+'</h1><div class="meta-line">'+pill(t.status)+prio(t.priority)+'</div></div>'+
   '<p class="tdesc" translate="no">'+esc(t.description)+'</p>'+imgsHTML(t.images)+'</div><div class="panel mt">'+meta+'</div>'+
   '<div class="panel mt act">'+composer+activityHTML(t)+'</div></div>';
  var side="";
@@ -1914,6 +1982,20 @@ var A={
   await log("ticket.reopen",t.id,t.title);
   mailStaff("staffreply",t,{by:S.me.name,msg:"Reopened this complaint."});
  })},
+confirmdone:function(){return withBusy(async function(){
+  var t=curTicket();if(!t||t.createdBy!==S.me.username||t.status!=="resolved")return;var now=Date.now(),me=S.me;
+  await S.db.doc("tickets/"+t.id).update(Object.assign({status:"closed",progress:100,updatedAt:now},lastActPatch("update","Confirmed completed",false)));
+  await col("tickets/"+t.id+"/comments").add({type:"event",text:"Status changed from Resolved to Completed (confirmed by the requester)",by:me.username,byName:me.name,role:me.role,ts:now});
+  try{var m=confSnoozeMap();delete m[t.id];ls.set("hd.confSnooze."+me.username,JSON.stringify(m))}catch(e){}
+  buzz([12,30,12]);toast(t.id+" is now Completed. Thank you.");
+  (async function(){await notify(t.assignedTo||"staff",me.name+" confirmed "+t.id+" is completed: "+t.title,t.id,"update");await log("ticket.status",t.id,"Resolved to Completed (confirmed by the requester)")})().catch(function(e){console.warn(e)});
+  mailStaff("staffupdate",Object.assign({},t,{status:"closed"}),{by:me.name,changes:[{k:"status",v:"closed"}]});
+ })},
+ confirmlater:function(){
+  var t=curTicket();if(!t)return;var m=confSnoozeMap();m[t.id]=Date.now();
+  try{ls.set("hd.confSnooze."+S.me.username,JSON.stringify(m))}catch(e){}
+  toast("OK. We will remind you again tomorrow.");go("tickets")
+ },
  exporttickets:function(){
   var rows=[["ID","Title","Category","Priority","Status","Progress %","Requested by","Assigned to","Submitted (Gregorian)","Submitted (Hijri)","Expected Completion","Last updated"]];
   filtered().forEach(function(t){rows.push([t.id,t.title,t.category,prLbl(t.priority),stLbl(t.status),t.progress||0,t.createdByName,t.assignedName||"",fmtG(t.createdAt),fmtH(t.createdAt),t.due||"",new Date(t.updatedAt||t.createdAt).toISOString()])});
@@ -2408,7 +2490,11 @@ var MS={
 "Open, in progress or on hold over 1 day":"Terbuka, dalam tindakan atau ditangguhkan lebih 1 hari",
 "Waiting over 1 day":"Menunggu lebih 1 hari",
 "Waiting over 1 day \u00d7":"Menunggu lebih 1 hari \u00d7",
-"Waiting #d":"Menunggu # hari",
+"Waiting #d":"Menunggu # hari","Resolved over 1 week":"Diselesaikan lebih 1 minggu","Resolved over 1 week \u00d7":"Diselesaikan lebih 1 minggu \u00d7","Resolved over 1 week, not completed":"Diselesaikan lebih 1 minggu, belum selesai","Resolved #d, not completed":"Diselesaikan # hari lalu, belum selesai",
+"# resolved complaints not completed after 1 week":"# aduan diselesaikan belum selesai selepas 1 minggu","# resolved complaint not completed after 1 week":"# aduan diselesaikan belum selesai selepas 1 minggu","The requester is reminded each week. Tap to see them.":"Pengadu diingatkan setiap minggu. Ketik untuk melihatnya.","The requester is reminded each week. Tap to see it.":"Pengadu diingatkan setiap minggu. Ketik untuk melihatnya.",
+"# resolved complaints waiting for your answer":"# aduan diselesaikan menunggu jawapan anda","# resolved complaint waiting for your answer":"# aduan diselesaikan menunggu jawapan anda","Is it fixed? Tap to choose Completed or Not fixed.":"Sudah dibaiki? Ketik untuk pilih Selesai atau Belum dibaiki.",
+"Is this problem fixed?":"Adakah masalah ini sudah dibaiki?","Please tell us if it is completed.":"Sila beritahu kami jika ia sudah selesai.","Yes, mark as Completed":"Ya, tandakan Selesai","No, not fixed. Reopen":"Tidak, belum dibaiki. Buka semula","Remind me tomorrow":"Ingatkan saya esok","Resolved but not completed":"Diselesaikan tetapi belum selesai",
+"Reminder: you have resolved complaints waiting for your answer. Tap to choose Completed or Not fixed.":"Peringatan: anda ada aduan diselesaikan yang menunggu jawapan anda. Ketik untuk pilih Selesai atau Belum dibaiki.","OK. We will remind you again tomorrow.":"Baik. Kami akan ingatkan anda lagi esok.",
 "Pending alert sent":"Amaran tertunggak dihantar",
 "Thank you for your patience.":"Terima kasih kerana bersabar.",
 "Cover technician":"Juruteknik ganti",
@@ -2605,7 +2691,9 @@ var PAT=[
  [/^You were assigned (\S+): (.*)$/,function(m){return "Anda ditugaskan "+m[1]+": "+m[2]}],
  [/^(.+?) reopened (\S+): (.*)$/,function(m){return m[1]+" membuka semula "+m[2]+": "+m[3]}],
  [/^Attend now: (\S+) has waited (\d+) days? and no technician has attended\. (.*)$/,function(m){return "Tangani sekarang: "+m[1]+" telah menunggu "+m[2]+" hari dan belum ada juruteknik yang menangani. "+m[3]}],
- [/^Still pending: (\S+) is (Open|In progress|On hold) after (\d+) days?\. (.*)$/,function(m){return "Masih tertunggak: "+m[1]+" berstatus "+Tm(m[2])+" selepas "+m[3]+" hari. "+m[4]}]
+ [/^Still pending: (\S+) is (Open|In progress|On hold) after (\d+) days?\. (.*)$/,function(m){return "Masih tertunggak: "+m[1]+" berstatus "+Tm(m[2])+" selepas "+m[3]+" hari. "+m[4]}],
+ [/^This complaint was marked resolved (\d+) days ago\. Please tell us if it is completed\.$/,function(m){return "Aduan ini ditandakan diselesaikan "+m[1]+" hari lalu. Sila beritahu kami jika ia sudah selesai."}],
+ [/^Resolved (\d+) days ago and the requester has not confirmed yet\. Complete it if you have confirmed it is fixed\.$/,function(m){return "Diselesaikan "+m[1]+" hari lalu dan pengadu belum mengesahkan. Sahkan selesai jika anda telah memastikan ia sudah dibaiki."}]
 ];
 function tSum(x){
  var tail="",k=x.indexOf(". “");
@@ -3151,6 +3239,7 @@ function mailBlock(lang,kind,t,o){
   "update":en?by+" updated your complaint.":by+" telah mengemas kini aduan anda.",
   "comment":en?by+" commented on your complaint.":by+" memberi komen pada aduan anda.",
   "resolved":en?by+" marked your complaint as resolved.":by+" menandakan aduan anda telah diselesaikan.",
+  "confirm":en?"Your complaint was marked resolved more than 1 week ago. Please open it and choose <b>Completed</b> if the problem is fixed, or <b>Reopen</b> if it is not.":"Aduan anda telah ditandakan diselesaikan lebih daripada 1 minggu lalu. Sila buka aduan dan pilih <b>Selesai</b> jika masalah sudah dibaiki, atau <b>Buka semula</b> jika belum.",
   "closed":en?"Your complaint has been marked Completed by "+by+". Thank you.":"Aduan anda telah ditandakan Selesai oleh "+by+". Terima kasih.",
   "staffnew":en?"A new complaint was submitted by <b>"+by+"</b>.":"Aduan baharu dihantar oleh <b>"+by+"</b>.",
   "staffreply":en?"<b>"+by+"</b> replied on this complaint.":"<b>"+by+"</b> telah membalas pada aduan ini.",
@@ -3169,7 +3258,7 @@ function mailBlock(lang,kind,t,o){
 }
 function buildMail(kind,t,o){
  var staffK=kind==="staffnew"||kind==="staffreply"||kind==="staffesc"||kind==="staffupdate";
- var sub=staffK?(kind==="staffnew"?"New complaint from "+(o.by||""):kind==="staffesc"?"Escalated to "+prLbl(t.priority):kind==="staffupdate"?(o.by||"")+" updated a complaint":(o.by||"")+" replied"):{"new":"Complaint received | Aduan diterima","update":"Update on your complaint | Kemas kini aduan anda","comment":"New comment on your complaint | Komen baharu pada aduan anda","resolved":"Your complaint is resolved | Aduan anda telah diselesaikan","closed":"Your complaint is completed | Aduan anda telah selesai"}[kind];
+ var sub=staffK?(kind==="staffnew"?"New complaint from "+(o.by||""):kind==="staffesc"?"Escalated to "+prLbl(t.priority):kind==="staffupdate"?(o.by||"")+" updated a complaint":(o.by||"")+" replied"):{"new":"Complaint received | Aduan diterima","update":"Update on your complaint | Kemas kini aduan anda","comment":"New comment on your complaint | Komen baharu pada aduan anda","resolved":"Your complaint is resolved | Aduan anda telah diselesaikan","closed":"Your complaint is completed | Aduan anda telah selesai","confirm":"Is your complaint fixed? | Adakah aduan anda sudah dibaiki?"}[kind];
  var link=pageUrl()+"#t="+encodeURIComponent(fmtIds(t.id));
  var html='<div style="font-family:Segoe UI,Arial,sans-serif;max-width:580px;margin:0 auto;color:#13241A">'+
   '<table role="presentation" style="width:100%;border-collapse:collapse;background:#1D8A3A;border-radius:10px 10px 0 0"><tr><td style="padding:12px 0 12px 18px;width:52px;vertical-align:middle"><img src="'+(MAILMODE==="graph"?"cid:hdlogo":esc(pageUrl()+"app-icon-192.png"))+'" width="44" height="44" alt="" style="display:block;border-radius:50%;background:#fff;border:2px solid #A89464"></td><td style="padding:12px 18px 12px 12px;vertical-align:middle;color:#fff;font-size:18px;font-weight:700">SYSHHB IT Helpdesk System</td></tr></table>'+
@@ -3641,6 +3730,8 @@ function notifParse(n){
  if((m=t.match(/^.+? reopened (\S+): (.*)$/)))return {id:m[1],lines:[ms?"Dibuka semula":"Reopened"],sub:m[2]};
  if((m=t.match(/^Attend now: (\S+) has waited (\d+) days? and no technician has attended\. (.*)$/)))return {id:m[1],lines:[ms?"Menunggu "+m[2]+" hari, belum ada juruteknik":"Waiting "+m[2]+(+m[2]===1?" day":" days")+", no technician yet"],sub:m[3]};
  if((m=t.match(/^Still pending: (\S+) is (Open|In progress|On hold) after (\d+) days?\. (.*)$/)))return {id:m[1],lines:[ms?"Masih "+Tm(m[2]).toLowerCase()+" selepas "+m[3]+" hari":"Still "+m[2].toLowerCase()+" after "+m[3]+(+m[3]===1?" day":" days")],sub:m[4]};
+ if((m=t.match(/^Is (\S+) fixed\? It was resolved over 1 week ago\. Please choose Completed or Not fixed\. (.*)$/)))return {id:m[1],lines:[ms?"Sudah dibaiki? Pilih Selesai atau Belum dibaiki":"Is it fixed? Choose Completed or Not fixed"],sub:m[2]};
+ if((m=t.match(/^.+? confirmed (\S+) is completed: (.*)$/)))return {id:m[1],lines:[ms?"Disahkan selesai oleh pengadu":"Confirmed completed by the requester"],sub:m[2]};
  return {id:id,lines:[t],sub:""};
 }
 function notifBody(n){
@@ -3661,6 +3752,7 @@ function cardExtras(t){
  if(n)p.push(n+" photo"+(n>1?"s":""));
  if(isOverdue(t))p.push('<span class="over">Overdue</span>');
  if(isStale(t))p.push('<span class="over">Not attended '+Math.floor((Date.now()-t.createdAt)/DAY)+'d</span>');else if(isPending(t))p.push('<span class="over">Waiting '+Math.floor((Date.now()-t.createdAt)/DAY)+'d</span>');
+ if(isConfirmDue(t))p.push('<span class="over">Resolved '+Math.floor((Date.now()-t.resolvedAt)/DAY)+'d, not completed</span>');
  return p.length?'<small>'+p.join(", ")+'</small>':"";
 }
 
