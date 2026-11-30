@@ -90,6 +90,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .fld>span{color:var(--muted);font-weight:600}
 .fld small{font-weight:400;color:var(--muted)}
 .err{background:color-mix(in srgb,var(--s-open) 12%,transparent);color:var(--s-open);border-radius:8px;padding:9px 12px;font-size:.9rem}
+.fuask{border-left:5px solid var(--s-resolved)}.fuask h2{margin:0 0 4px;font-size:1.05rem}.fuask p{margin:0 0 12px}.fuask .fubtns{display:flex;gap:8px;flex-wrap:wrap}
 .note{background:color-mix(in srgb,var(--s-hold) 13%,transparent);color:var(--text);border-left:3px solid var(--s-hold);border-radius:6px;padding:9px 12px;font-size:.9rem}
 
 /* shell */
@@ -915,7 +916,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
 <script src="config.js"></script>
 <script>(function(){var c=window.HELPDESK_CONFIG||{};
 if(c.ALLOW_FRAMING!==true&&window.top!==window.self){window.__framed=1;try{window.top.location=window.self.location}catch(x){}document.write('<style>html{display:none!important}</style>');return}
-var POLICY="default-src 'none'; script-src 'self' 'sha256-F9wCvM8LxYpIaJnyvR/wlRKjjuIQRezVzJbCcf0fszc=' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://*.sharepoint.com https://cdn.jsdelivr.net; frame-src https://login.microsoftonline.com; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self' https://login.microsoftonline.com; object-src 'none'";
+var POLICY="default-src 'none'; script-src 'self' 'sha256-4IvswHBzTvd53LfhnWacTtPAF/XIvlWzQatNG9qU9Yk=' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://*.sharepoint.com https://cdn.jsdelivr.net; frame-src https://login.microsoftonline.com; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self' https://login.microsoftonline.com; object-src 'none'";
 if(c.MSAL_LOCAL===true)POLICY=POLICY.replace(/\s*https:\/\/cdn\.jsdelivr\.net/g,"");
 if(c.CSP!==false){var pm=document.createElement("meta");pm.httpEquiv="Content-Security-Policy";pm.content=POLICY;document.head.insertBefore(pm,document.head.firstChild)}
 var local=c.MSAL_LOCAL===true;
@@ -934,7 +935,7 @@ var ROLES={user:"User",technician:"Technician",supervisor:"Supervisor",admin:"Ad
 var ACTIONS={"auth.login":"Signed in","auth.logout":"Signed out","auth.failed":"Failed sign-in","auth.register":"Registered",
 "mail.pause":"Emails paused (on leave)","mail.resume":"Emails resumed","cover.add":"Cover technician added","cover.stop":"Cover technician stopped","settings.counter":"Ticket numbering changed","alert.stale":"Pending alert sent","account.create":"Account created","account.update":"Account updated","account.delete":"Account deleted","email.sent":"Email sent","email.failed":"Email failed","account.enable":"Account enabled","account.disable":"Account disabled",
 "ticket.create":"Complaint submitted","ticket.status":"Status changed","auth.idle":"Signed out (inactive)","settings.signup":"Sign-up link created","ticket.priority":"Urgency changed","ticket.assign":"Assignment changed","ticket.due":"Expected Completion changed",
-"ticket.progress":"Progress changed","ticket.reopen":"Complaint reopened","comment.public":"Comment added","comment.email":"Comment by email","email.ignored":"Email reply ignored","comment.internal":"Internal note added",
+"ticket.progress":"Progress changed","ticket.reopen":"Complaint reopened","ticket.confirm":"Requester confirmed fixed","alert.followup":"Follow-up sent","comment.public":"Comment added","comment.email":"Comment by email","email.ignored":"Email reply ignored","comment.internal":"Internal note added",
 "update.message":"Technician update","settings.hijri":"Calendar setting","export":"Export"};
 var DAY=864e5;
 var ID_EMAIL=/^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -1118,6 +1119,7 @@ function buildStaleMail(items){
  return {subject:fmtIds("[ALERT] "+n+" complaint"+(n>1?"s":"")+" still pending after more than 1 day | "+n+" aduan masih tertunggak lebih 1 hari"),html:fmtIds(html)};
 }
 async function checkStale(){
+ checkFollowup();promptConfirm();
  if(!S.me||!isStaff()||!S.notifReady||S.staleBusy)return;
  var now=Date.now(),list=S.tickets.filter(isPending);
  if(list.length&&!S.staleShown){S.staleShown=true;buzz([40,80,40]);toast("Reminder: "+list.length+" complaint"+(list.length>1?"s":"")+" still open, in progress or on hold after more than 1 day. Tap to see.",{kind:"new",ms:12000,special:"pending"})}
@@ -1166,6 +1168,69 @@ async function checkStale(){
   }
  }catch(e){console.warn(e)}
  finally{S.staleBusy=false}
+}
+/* ============ 7-day follow-up on resolved complaints ============
+   A complaint that stays Resolved for FOLLOWUP_DAYS (config.js, default 7) is followed up once:
+   the requester gets a notification in the bell and an email asking if the problem is 100% fixed.
+   They tap "Yes, it is fixed" (the complaint becomes Completed) or "No, still a problem" (it reopens).
+   It is sent by whichever technician or administrator has the helpdesk open, like the daily reminder,
+   and only once per resolution (if it is reopened and resolved again, it is asked again). */
+function fuDays(){var c=window.HELPDESK_CONFIG||{};return typeof c.FOLLOWUP_DAYS==="number"?c.FOLLOWUP_DAYS:7}
+function fuMax(){var c=window.HELPDESK_CONFIG||{};return typeof c.FOLLOWUP_MAX_DAYS==="number"?c.FOLLOWUP_MAX_DAYS:30}
+function needsConfirm(t){return fuDays()>0&&t.status==="resolved"&&!!t.resolvedAt&&(Date.now()-t.resolvedAt)>=fuDays()*DAY}
+function confirmBar(){
+ var L=S.tickets.filter(needsConfirm);if(!L.length)return "";var n=L.length;
+ if(isStaff())return '<button class="alertbar fubar" data-act="special" data-k="confirm" style="border-left-color:var(--s-resolved);background:color-mix(in srgb,var(--s-resolved) 12%,var(--surface))"><b>'+n+' resolved complaint'+(n>1?"s":"")+' not confirmed after '+fuDays()+' days</b><span>The requester was asked if it is 100% fixed. Tap to see '+(n>1?"them":"it")+'.</span></button>';
+ return '<button class="alertbar fubar" data-act="special" data-k="confirm" style="border-left-color:var(--s-resolved);background:color-mix(in srgb,var(--s-resolved) 12%,var(--surface))"><b>Please confirm '+n+' resolved complaint'+(n>1?"s":"")+'</b><span>Is the problem 100% fixed? Tap to answer.</span></button>';
+}
+function buildFollowupMail(t,days){
+ return buildMail("followup",t,{days:days});
+}
+function promptConfirm(){
+ if(!S.me||isStaff()||S.fuShown)return;
+ var L=S.tickets.filter(function(t){return needsConfirm(t)&&t.createdBy===S.me.username});
+ if(!L.length)return;S.fuShown=true;buzz([30,60,30]);
+ toast(L.length===1?"Is "+L[0].id+" 100% fixed? Tap to confirm.":"Please confirm "+L.length+" resolved complaints. Tap to see.",L.length===1?{kind:"new",ms:12000,ticket:L[0].id}:{kind:"new",ms:12000,special:"confirm"});
+}
+async function checkFollowup(){
+ if(!S.me||!isStaff()||!S.notifReady||S.fuBusy||fuDays()<=0)return;
+ var now=Date.now();
+ var due=S.tickets.filter(function(t){return needsConfirm(t)&&t.createdBy&&(fuMax()<=0||(now-t.resolvedAt)<fuMax()*DAY)}).map(function(t){
+  return {t:t,n:Math.floor((now-t.resolvedAt)/DAY),id:"fu-"+t.id+"-"+t.resolvedAt}}).filter(function(d){return !S.notifs.some(function(x){return x.id===d.id})&&!S.remPending[d.id]});
+ if(!due.length)return;
+ S.fuBusy=true;
+ try{
+  await new Promise(function(r){setTimeout(r,1500+Math.floor(Math.random()*2500))});
+  due=due.filter(function(d){return !S.notifs.some(function(x){return x.id===d.id})});
+  if(!due.length)return;
+  var tok=Math.random().toString(36).slice(2)+Date.now().toString(36),written=[];
+  for(var i=0;i<due.length;i++){
+   var d=due[i],t=d.t,ref=S.db.doc("notifs/"+d.id);
+   S.remPending[d.id]=1;
+   try{
+    var ex=await ref.get();if(ex.exists)continue;
+    await ref.set({ts:now,to:t.createdBy,text:"Follow-up: "+t.id+" was resolved "+d.n+(d.n===1?" day":" days")+" ago. Is the problem 100% fixed? "+t.title,ticketId:t.id,kind:"followup",by:"system",byName:"Reminder",tok:tok});
+    written.push(d);
+   }catch(e){delete S.remPending[d.id];if(!(e&&e.status===409))console.warn(e)}
+  }
+  if(!written.length)return;
+  var mine=written;
+  if(!API_MODE){
+   await new Promise(function(r){setTimeout(r,1200)});
+   mine=[];
+   for(var j=0;j<written.length;j++){var g=await S.db.doc("notifs/"+written[j].id).get();if(g.exists&&g.data().tok===tok)mine.push(written[j])}
+  }
+  for(var k=0;k<mine.length;k++){
+   var x=mine[k],tt=x.t;
+   try{await col("tickets/"+tt.id+"/comments").add({type:"event",text:"Follow-up sent to the requester",by:"system",byName:"Reminder",role:"system",ts:Date.now()})}catch(e){console.warn(e)}
+   if(MAILMODE==="off"){log("alert.followup",tt.id,"in-app only (email is off)");continue}
+   var to=String(addrFor(tt)||"").toLowerCase();
+   if(!ID_EMAIL.test(to)){log("alert.followup",tt.id,"in-app only (no email address)");continue}
+   try{var m=buildFollowupMail(tt,x.n);await sendMail(to,m.subject,m.html);log("alert.followup",tt.id,to+" ("+x.n+" days after resolved)")}
+   catch(e){console.warn("follow-up email failed",e);log("email.failed",tt.id,"follow-up: "+String((e&&e.message)||e).slice(0,200))}
+  }
+ }catch(e){console.warn(e)}
+ finally{S.fuBusy=false}
 }
 function col(n){return S.db.collection(n)}
 function techs(){return S.accounts.filter(function(a){return (a.role==="technician"||a.role==="admin")&&a.active!==false}).sort(function(a,b){return a.name.localeCompare(b.name)})}
@@ -1260,7 +1325,7 @@ function syncBar(){
 function startSubs(){
  seenMap();
  S.dataReady=false;clearTimeout(S.dataT);S.dataT=setTimeout(function(){if(!S.dataReady){S.dataReady=true;render()}},6000);
- stopSubs();S.notifReady=false;S.staleShown=false;S.remPending={};S.syncErr="";if(isStaff())S.staleTimer=setInterval(checkStale,300000);if(isStaff()){S.inboxTimer=setInterval(processInbox,60000);setTimeout(processInbox,4000)}
+ stopSubs();S.notifReady=false;S.staleShown=false;S.remPending={};S.fuShown=false;S.syncErr="";if(isStaff())S.staleTimer=setInterval(checkStale,300000);if(isStaff()){S.inboxTimer=setInterval(processInbox,60000);setTimeout(processInbox,4000)}
  S.unsubs.push(S.db.doc("settings/team").onSnapshot(function(sn){S.team=(sn.exists&&sn.data().staff)||[];S.teamPaused=(sn.exists&&sn.data().paused)||{};S.teamLoaded=true;syncTeam()},function(e){console.warn(e)}));
  S.unsubs.push(S.db.doc("settings/cover").onSnapshot(function(sn){S.cover=(sn.exists&&sn.data().items)||[];if(S.view==="accounts")renderContent()},function(e){console.warn(e)}));
  S.unsubs.push(S.db.doc("settings/hijri").onSnapshot(function(sn){var d=sn.exists?sn.data():{};hOff=typeof d.adj==="number"?d.adj:-1;hStarts=d.starts||{};try{localStorage.setItem("hd.hijri",JSON.stringify({adj:hOff,starts:hStarts}))}catch(e){}render()},function(e){console.warn(e)}));
@@ -1273,7 +1338,7 @@ function startSubs(){
   S.notifReady=true;checkStale();
   added.forEach(function(n){
    if(n.ts<S.sessionStart||n.by===S.me.username)return;
-   if(n.to===S.me.username||(n.to==="staff"&&isStaff())||(n.to==="admin"&&isMonitor())){if(selfPaused())return;var hot=n.kind==="new"||n.kind==="overdue";buzz(hot?[30,60,30]:15);toast(notifLine(n),{kind:hot?"new":"",ticket:n.ticketId})}
+   if(n.to===S.me.username||(n.to==="staff"&&isStaff())||(n.to==="admin"&&isMonitor())){if(selfPaused())return;var hot=n.kind==="new"||n.kind==="overdue"||n.kind==="followup";buzz(hot?[30,60,30]:15);toast(notifLine(n),{kind:hot?"new":"",ticket:n.ticketId})}
   });
   renderChrome();
  },"notifications"));
@@ -1489,7 +1554,7 @@ function pgDashStaff(){
  work.push(["Unassigned",unassigned]);
  var mx=function(a){return Math.max.apply(null,a.map(function(x){return x[1]}).concat([1]))};
  var recent=T.slice().sort(function(a,b){return (b.updatedAt||0)-(a.updatedAt||0)}).slice(0,6);
- return staleBar()+'<div class="page-h"><div><h1 class="dupt">Status dashboard</h1><p class="muted">'+act.length+' active of '+T.length+' complaints. '+mine+' assigned to you.</p></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+dual(Date.now())+'<button class="btn sm" data-act="nav" data-v="guide">'+ico("help")+'User guide</button></div></div>'+
+ return staleBar()+confirmBar()+'<div class="page-h"><div><h1 class="dupt">Status dashboard</h1><p class="muted">'+act.length+' active of '+T.length+' complaints. '+mine+' assigned to you.</p></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+dual(Date.now())+'<button class="btn sm" data-act="nav" data-v="guide">'+ico("help")+'User guide</button></div></div>'+
  statStrip(T)+
  '<div class="grid2 mt"><section class="panel"><h2>Needs attention</h2>'+
   '<button class="attn'+(pend?" hot":"")+'" data-act="special" data-k="pending"><span>Open, in progress or on hold over 1 day</span><b>'+pend+'</b></button>'+
@@ -1522,6 +1587,7 @@ function filtered(){
   if(S.f.special==="urgent"&&!(isActive(t)&&t.priority==="urgent"))return false;
   if(S.f.special==="stale"&&!isStale(t))return false;
   if(S.f.special==="pending"&&!isPending(t))return false;
+  if(S.f.special==="confirm"&&!needsConfirm(t))return false;
   if(q&&(t.id+" "+fmtIds(t.id)+" "+t.title+" "+t.description+" "+t.createdByName+" "+(t.location||"")+" "+t.category).toLowerCase().indexOf(q)<0)return false;
   return true;
  }).sort(function(a,b){return (b.updatedAt||0)-(a.updatedAt||0)});
@@ -1530,8 +1596,8 @@ function pgTickets(noHead){
  var L=filtered();
  var chips=[["all","All"]].concat(STATUSES).map(function(s){var n=s[0]==="all"?S.tickets.length:S.tickets.filter(function(t){return t.status===s[0]}).length;
   return '<button class="chip'+(S.f.status===s[0]?" on":"")+'" data-act="chip" data-s="'+s[0]+'">'+s[1]+' '+n+'</button>'}).join("");
- var sp={unassigned:"Unassigned",overdue:"Overdue",urgent:"Urgent",stale:"Not attended 1 day+",pending:"Waiting over 1 day"};
- return (S.f.special==="stale"||S.f.special==="pending"?"":staleBar())+(noHead?'':'<div class="page-h"><h1>'+(isStaff()?"All complaints":"My complaints")+'</h1><div style="display:flex;gap:8px">'+
+ var sp={unassigned:"Unassigned",overdue:"Overdue",urgent:"Urgent",stale:"Not attended 1 day+",pending:"Waiting over 1 day",confirm:"Waiting for confirmation"};
+ return (S.f.special==="stale"||S.f.special==="pending"?"":staleBar())+(S.f.special==="confirm"?"":confirmBar())+(noHead?'':'<div class="page-h"><h1>'+(isStaff()?"All complaints":"My complaints")+'</h1><div style="display:flex;gap:8px">'+
   (isStaff()?'<button class="btn" data-act="exporttickets">'+ico("down")+'Export CSV</button>':'')+'<button class="btn primary" data-act="nav" data-v="new">'+ico("plus")+'New complaint</button></div></div>')+
  '<div class="filters chips">'+chips+'</div><div class="filters"><input class="q" id="f-q" data-filter="q" data-keep type="search" placeholder="Search by ID, title, person or place" value="'+esc(S.f.q)+'" aria-label="Search complaints">'+
   '<select id="f-prio" data-filter="prio" data-keep aria-label="Priority"><option value="all">All priorities</option>'+PRIORITIES.map(function(p){return '<option value="'+p[0]+'"'+(S.f.prio===p[0]?" selected":"")+'>'+p[1]+'</option>'}).join("")+'</select>'+
@@ -1587,10 +1653,17 @@ function pgTicket(){
  '<div><dt>Category</dt><dd>'+catHTML(t.category)+'</dd></div><div><dt>Assigned to</dt><dd>'+esc(t.assignedName||"Not assigned yet")+'</dd></div><div><dt>First attended</dt><dd>'+(t.attendedAt?dualT(t.attendedAt)+'<br><span class="muted small">by '+esc(t.attendedByName||"")+'</span>':'Not yet')+'</dd></div>'+
  '<div><dt>Submitted</dt><dd>'+dualT(t.createdAt)+'</dd></div><div><dt>Expected Completion</dt><dd>'+dualYmd(t.due)+(isOverdue(t)?' <span class="over">Overdue</span>':'')+'</dd></div>'+
  '</dl>';
- var reopen=(!staff&&mineT&&!isActive(t))?'<button class="btn" data-act="reopen">Reopen this complaint</button>':'';
+ var askFix=(!staff&&mineT&&t.status==="resolved");
+ var reopen=(!staff&&mineT&&!isActive(t)&&!askFix)?'<button class="btn" data-act="reopen">Reopen this complaint</button>':'';
+ var fu="";
+ if(askFix){var ago=t.resolvedAt?Math.floor((Date.now()-t.resolvedAt)/DAY):0;
+  fu='<div class="panel mt fuask"><h2>Is the problem 100% fixed?</h2><p class="muted">'+(ago>=1?'The technician marked this complaint resolved '+ago+(ago===1?' day':' days')+' ago.':'The technician marked this complaint resolved.')+' Please confirm, so we can close it.</p>'+
+  '<div class="fubtns"><button class="btn primary" data-act="confirmfixed"'+(S.busy?" disabled":"")+'>Yes, it is fixed</button><button class="btn" data-act="reopen"'+(S.busy?" disabled":"")+'>No, still a problem</button></div></div>'}
+ else if(staff&&needsConfirm(t)){var ago2=Math.floor((Date.now()-t.resolvedAt)/DAY);
+  fu='<div class="note mt" style="margin-top:14px"><b>Not confirmed yet.</b> Resolved '+ago2+(ago2===1?' day':' days')+' ago. The requester was asked if the problem is 100% fixed. Tap Complete if they confirmed it another way.</div>'}
  var composer=composerHTML(t,reopen);
  var main='<div class="tmain"><div class="panel"><div class="thead"><span class="tid">'+esc(t.id)+'</span><h1 translate="no">'+esc(t.title)+'</h1><div class="meta-line">'+pill(t.status)+prio(t.priority)+'</div></div>'+
-  '<p class="tdesc" translate="no">'+esc(t.description)+'</p>'+imgsHTML(t.images)+'</div><div class="panel mt">'+meta+'</div>'+
+  '<p class="tdesc" translate="no">'+esc(t.description)+'</p>'+imgsHTML(t.images)+'</div>'+fu+'<div class="panel mt">'+meta+'</div>'+
   '<div class="panel mt act">'+composer+activityHTML(t)+'</div></div>';
  var side="";
  if(staff){
@@ -1906,6 +1979,19 @@ var A={
  calnext:function(){var m=calModel();S.cal.focus=m.hm?addDays(m.anchor,m.len):new Date(m.anchor.getFullYear(),m.anchor.getMonth()+1,1,12);S.cal.dir=1;renderContent();S.cal.dir=0},
  caltoday:function(){S.cal.focus=noon(new Date());S.cal.sel=todayKey();renderContent()},
  assignme:function(){var s=$("#u-asg");if(s)s.value=S.me.username},
+ confirmfixed:function(){return withBusy(async function(){
+  var t=curTicket();if(!t||t.status!=="resolved"||t.createdBy!==S.me.username)return;var now=Date.now(),me=S.me;
+  var patch=Object.assign({status:"closed",progress:100,updatedAt:now,confirmedAt:now,confirmedBy:me.username,confirmedByName:me.name},lastActPatch("update","Confirmed the problem is fixed",false));
+  if(!t.resolvedAt)patch.resolvedAt=now;
+  await saveTicketBatch(t.id,patch,[{type:"event",text:"Requester confirmed the problem is 100% fixed",by:me.username,byName:me.name,role:me.role,ts:now},
+   {type:"event",text:"Status changed from Resolved to Completed",by:me.username,byName:me.name,role:me.role,ts:now+1}]);
+  buzz([12,30,12]);toast("Thank you. "+t.id+" is now Completed.");
+  (async function(){
+   await notify(t.assignedTo||"staff",me.name+" confirmed "+t.id+" is fixed: "+t.title,t.id,"update");
+   await log("ticket.confirm",t.id,t.title);
+  })().catch(function(e){console.warn(e)});
+  mailStaff("staffupdate",Object.assign({},t,patch),{by:me.name,msg:"Confirmed the problem is 100% fixed. The complaint is now Completed."});
+ })},
  reopen:function(){return withBusy(async function(){
   var t=curTicket();if(!t)return;var now=Date.now();
   await S.db.doc("tickets/"+t.id).update(Object.assign({status:"open",resolvedAt:null,progress:0,updatedAt:now},lastActPatch("update","Reopened the complaint",false)));
@@ -2407,6 +2493,22 @@ var MS={
 "Reminder: # complaint still open, in progress or on hold after more than # day. Tap to see.":"Peringatan: # aduan masih terbuka, dalam tindakan atau ditangguhkan selepas lebih # hari. Ketik untuk melihat.",
 "Open, in progress or on hold over 1 day":"Terbuka, dalam tindakan atau ditangguhkan lebih 1 hari",
 "Waiting over 1 day":"Menunggu lebih 1 hari",
+ "Is the problem 100% fixed?":"Adakah masalah 100% selesai?","Yes, it is fixed":"Ya, sudah selesai","No, still a problem":"Tidak, masih bermasalah",
+ "The technician marked this complaint resolved # day ago. Please confirm, so we can close it.":"Juruteknik menandakan aduan ini diselesaikan # hari yang lalu. Sila sahkan supaya kami boleh menutupnya.",
+ "The technician marked this complaint resolved # days ago. Please confirm, so we can close it.":"Juruteknik menandakan aduan ini diselesaikan # hari yang lalu. Sila sahkan supaya kami boleh menutupnya.",
+ "The technician marked this complaint resolved. Please confirm, so we can close it.":"Juruteknik menandakan aduan ini diselesaikan. Sila sahkan supaya kami boleh menutupnya.",
+ "Not confirmed yet.":"Belum disahkan.",
+ "Resolved # day ago. The requester was asked if the problem is 100% fixed. Tap Complete if they confirmed it another way.":"Diselesaikan # hari yang lalu. Pengadu telah ditanya sama ada masalah 100% selesai. Ketik Sahkan selesai jika mereka telah mengesahkannya dengan cara lain.",
+ "Resolved # days ago. The requester was asked if the problem is 100% fixed. Tap Complete if they confirmed it another way.":"Diselesaikan # hari yang lalu. Pengadu telah ditanya sama ada masalah 100% selesai. Ketik Sahkan selesai jika mereka telah mengesahkannya dengan cara lain.",
+ "# resolved complaints not confirmed after # days":"# aduan diselesaikan belum disahkan selepas # hari",
+ "# resolved complaint not confirmed after # days":"# aduan diselesaikan belum disahkan selepas # hari",
+ "The requester was asked if it is 100% fixed. Tap to see them.":"Pengadu telah ditanya sama ada 100% selesai. Ketik untuk melihat semuanya.",
+ "The requester was asked if it is 100% fixed. Tap to see it.":"Pengadu telah ditanya sama ada 100% selesai. Ketik untuk melihatnya.",
+ "Please confirm # resolved complaints":"Sila sahkan # aduan yang diselesaikan","Please confirm # resolved complaint":"Sila sahkan # aduan yang diselesaikan",
+ "Is the problem 100% fixed? Tap to answer.":"Adakah masalah 100% selesai? Ketik untuk menjawab.",
+ "Please confirm # resolved complaints. Tap to see.":"Sila sahkan # aduan yang diselesaikan. Ketik untuk melihat.",
+ "Waiting for confirmation":"Menunggu pengesahan","Thank you. # is now Completed.":"Terima kasih. # kini Selesai.","Waiting for confirmation \u00d7":"Menunggu pengesahan \u00d7",
+ "Requester confirmed fixed":"Pengadu mengesahkan selesai","Follow-up sent":"Susulan dihantar",
 "Waiting over 1 day \u00d7":"Menunggu lebih 1 hari \u00d7",
 "Waiting #d":"Menunggu # hari",
 "Pending alert sent":"Amaran tertunggak dihantar",
@@ -3151,6 +3253,7 @@ function mailBlock(lang,kind,t,o){
   "update":en?by+" updated your complaint.":by+" telah mengemas kini aduan anda.",
   "comment":en?by+" commented on your complaint.":by+" memberi komen pada aduan anda.",
   "resolved":en?by+" marked your complaint as resolved.":by+" menandakan aduan anda telah diselesaikan.",
+  "followup":en?"Your complaint was marked <b>resolved "+(o.days||7)+" days ago</b>. Is the problem now <b>100% fixed</b>?<br><br>Please open the complaint and tap <b>Yes, it is fixed</b> to complete it, or <b>No, still a problem</b> to reopen it.":"Aduan anda telah ditandakan <b>diselesaikan "+(o.days||7)+" hari yang lalu</b>. Adakah masalah kini <b>100% selesai</b>?<br><br>Sila buka aduan dan ketik <b>Ya, sudah selesai</b> untuk melengkapkannya, atau <b>Tidak, masih bermasalah</b> untuk membukanya semula.",
   "closed":en?"Your complaint has been marked Completed by "+by+". Thank you.":"Aduan anda telah ditandakan Selesai oleh "+by+". Terima kasih.",
   "staffnew":en?"A new complaint was submitted by <b>"+by+"</b>.":"Aduan baharu dihantar oleh <b>"+by+"</b>.",
   "staffreply":en?"<b>"+by+"</b> replied on this complaint.":"<b>"+by+"</b> telah membalas pada aduan ini.",
@@ -3169,13 +3272,13 @@ function mailBlock(lang,kind,t,o){
 }
 function buildMail(kind,t,o){
  var staffK=kind==="staffnew"||kind==="staffreply"||kind==="staffesc"||kind==="staffupdate";
- var sub=staffK?(kind==="staffnew"?"New complaint from "+(o.by||""):kind==="staffesc"?"Escalated to "+prLbl(t.priority):kind==="staffupdate"?(o.by||"")+" updated a complaint":(o.by||"")+" replied"):{"new":"Complaint received | Aduan diterima","update":"Update on your complaint | Kemas kini aduan anda","comment":"New comment on your complaint | Komen baharu pada aduan anda","resolved":"Your complaint is resolved | Aduan anda telah diselesaikan","closed":"Your complaint is completed | Aduan anda telah selesai"}[kind];
+ var sub=staffK?(kind==="staffnew"?"New complaint from "+(o.by||""):kind==="staffesc"?"Escalated to "+prLbl(t.priority):kind==="staffupdate"?(o.by||"")+" updated a complaint":(o.by||"")+" replied"):{"new":"Complaint received | Aduan diterima","update":"Update on your complaint | Kemas kini aduan anda","comment":"New comment on your complaint | Komen baharu pada aduan anda","resolved":"Your complaint is resolved | Aduan anda telah diselesaikan","closed":"Your complaint is completed | Aduan anda telah selesai","followup":"Is your problem 100% fixed? | Adakah masalah anda 100% selesai?"}[kind];
  var link=pageUrl()+"#t="+encodeURIComponent(fmtIds(t.id));
  var html='<div style="font-family:Segoe UI,Arial,sans-serif;max-width:580px;margin:0 auto;color:#13241A">'+
   '<table role="presentation" style="width:100%;border-collapse:collapse;background:#1D8A3A;border-radius:10px 10px 0 0"><tr><td style="padding:12px 0 12px 18px;width:52px;vertical-align:middle"><img src="'+(MAILMODE==="graph"?"cid:hdlogo":esc(pageUrl()+"app-icon-192.png"))+'" width="44" height="44" alt="" style="display:block;border-radius:50%;background:#fff;border:2px solid #A89464"></td><td style="padding:12px 18px 12px 12px;vertical-align:middle;color:#fff;font-size:18px;font-weight:700">SYSHHB IT Helpdesk System</td></tr></table>'+
   '<div style="border:1px solid #D6DBC9;border-top:0;padding:20px;border-radius:0 0 10px 10px">'+
   mailBlock("en",kind,t,o)+
-  '<p style="margin:18px 0"><a href="'+esc(link)+'" style="display:inline-block;background:#1D8A3A;color:#fff;text-decoration:none;padding:12px 18px;border-radius:8px;font-weight:700;line-height:1.3;text-align:center">Reply or view in the helpdesk<br><span style="font-weight:400">Balas atau lihat di helpdesk</span></a></p>'+
+  '<p style="margin:18px 0"><a href="'+esc(link)+'" style="display:inline-block;background:#1D8A3A;color:#fff;text-decoration:none;padding:12px 18px;border-radius:8px;font-weight:700;line-height:1.3;text-align:center">'+(kind==="followup"?'Confirm in the helpdesk<br><span style="font-weight:400">Sahkan di helpdesk</span>':'Reply or view in the helpdesk<br><span style="font-weight:400">Balas atau lihat di helpdesk</span>')+'</a></p>'+
   '<div style="margin:0 0 18px;border-left:4px solid #A89464;background:#F0F4EC;padding:10px 14px;font-size:13px;line-height:1.5;color:#13241A"><b>For faster assistance, please use the helpdesk system.</b><br>You may reply, add further details, or track the progress of your complaint there. Your update will reach our IT team immediately and be kept in one complete record.<br><br><b>Untuk bantuan yang lebih pantas, sila gunakan sistem helpdesk.</b><br>Anda boleh membalas, menambah butiran lanjut atau menjejaki kemajuan aduan anda di sana. Kemas kini anda akan diterima terus oleh pasukan IT kami dan disimpan dalam satu rekod yang lengkap.</div>'+
   '<hr style="border:0;border-top:1px solid #D6DBC9;margin:18px 0">'+mailBlock("ms",kind,t,o)+
   '<p style="margin:20px 0 0;color:#55665A;font-size:12px">This is an automatic message. | Ini ialah mesej automatik.</p></div></div>';
@@ -3481,6 +3584,8 @@ function evSentence(c){
  if(x==="Expected Completion cleared")return ms?"mengosongkan jangkaan siap.":"cleared the expected completion.";
  if(x==="Complaint submitted")return ms?"membuat aduan ini.":"created the complaint.";
  if(x==="Complaint reopened")return ms?"membuka semula aduan.":"reopened the complaint.";
+ if(x==="Requester confirmed the problem is 100% fixed")return ms?"mengesahkan masalah telah <b>100% selesai</b>.":"confirmed the problem is <b>100% fixed</b>.";
+ if(x==="Follow-up sent to the requester")return ms?"bertanya kepada pengadu sama ada masalah telah 100% selesai.":"asked the requester if the problem is 100% fixed.";
  return esc(x);
 }
 function activityHTML(t){
@@ -3638,6 +3743,8 @@ function notifParse(n){
  if((m=t.match(/^.+? replied by email on (\S+): /)))return {id:m[1],lines:[ms?"Membalas melalui e-mel":"Replied by email"],sub:""};
  if((m=t.match(/^New complaint (\S+) from .+?: (.*)$/)))return {id:m[1],lines:[ms?"Aduan baharu":"New complaint"],sub:m[2]};
  if((m=t.match(/^You were assigned (\S+): (.*)$/)))return {id:m[1],lines:[ms?"Ditugaskan kepada anda":"Assigned to you"],sub:m[2]};
+ if((m=t.match(/^Follow-up: (\S+) was resolved (\d+) days? ago\. Is the problem 100% fixed\? (.*)$/)))return {id:m[1],lines:[ms?"Adakah masalah 100% selesai? Sila sahkan":"Is it 100% fixed? Please confirm"],sub:m[3]};
+ if((m=t.match(/^.+? confirmed (\S+) is fixed: (.*)$/)))return {id:m[1],lines:[ms?"Pengadu mengesahkan selesai":"Requester confirmed fixed"],sub:m[2]};
  if((m=t.match(/^.+? reopened (\S+): (.*)$/)))return {id:m[1],lines:[ms?"Dibuka semula":"Reopened"],sub:m[2]};
  if((m=t.match(/^Attend now: (\S+) has waited (\d+) days? and no technician has attended\. (.*)$/)))return {id:m[1],lines:[ms?"Menunggu "+m[2]+" hari, belum ada juruteknik":"Waiting "+m[2]+(+m[2]===1?" day":" days")+", no technician yet"],sub:m[3]};
  if((m=t.match(/^Still pending: (\S+) is (Open|In progress|On hold) after (\d+) days?\. (.*)$/)))return {id:m[1],lines:[ms?"Masih "+Tm(m[2]).toLowerCase()+" selepas "+m[3]+" hari":"Still "+m[2].toLowerCase()+" after "+m[3]+(+m[3]===1?" day":" days")],sub:m[4]};

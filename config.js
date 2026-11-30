@@ -33,6 +33,15 @@ window.HELPDESK_CONFIG = {
      "outbox" sent from it.helpdesk@syayasan.edu.bn by a small Power Automate flow (needs the flow) */
   EMAIL_MODE: "graph",
 
+  /* FOLLOW-UP ON RESOLVED COMPLAINTS: when a complaint stays "Resolved" for this many days, the person
+     who reported it gets a notification and an email asking "Is the problem 100% fixed?".
+     They tap "Yes, it is fixed" (the complaint becomes Completed) or "No, still a problem" (it reopens).
+     Asked once per resolution. 0 = turn the follow-up off. */
+  FOLLOWUP_DAYS: 7,
+  /* Complaints resolved longer ago than this are not followed up by email (stops a flood of emails
+     for old complaints the first time this runs). 0 = no limit. */
+  FOLLOWUP_MAX_DAYS: 30,
+
   /* Who gets the [ALERT] emails when a person submits, replies on or reopens a complaint.
      The technician assigned to the complaint is always added. */
   NOTIFY_EMAILS: ["it.helpdesk@syayasan.edu.bn"],
