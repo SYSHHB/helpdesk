@@ -11,6 +11,10 @@ window.HELPDESK_CONFIG = {
   /* These people are always administrators. */
   ADMIN_EMAILS: ["it.helpdesk@syayasan.edu.bn"],
 
+  /* Only these people can move an assigned complaint to another technician, and can change any complaint.
+     Other technicians can only view a complaint that is assigned to someone else. */
+  CASE_MANAGERS: ["it.support@syayasan.edu.bn"],
+
   /* Created automatically the first time the helpdesk starts. */
   SEED_USERS: [
     { email: "it.helpdesk@syayasan.edu.bn", name: "IT Helpdesk", role: "admin", dept: "" },
