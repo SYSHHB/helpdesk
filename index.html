@@ -916,7 +916,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
 <script src="config.js"></script>
 <script>(function(){var c=window.HELPDESK_CONFIG||{};
 if(c.ALLOW_FRAMING!==true&&window.top!==window.self){window.__framed=1;try{window.top.location=window.self.location}catch(x){}document.write('<style>html{display:none!important}</style>');return}
-var POLICY="default-src 'none'; script-src 'self' 'sha256-KUFsLBhGQ3hPgrrWde331oEb/LHePxjMyi2xV+cXqu0=' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://*.sharepoint.com https://cdn.jsdelivr.net; frame-src https://login.microsoftonline.com; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self' https://login.microsoftonline.com; object-src 'none'";
+var POLICY="default-src 'none'; script-src 'self' 'sha256-wv/yGwq1IVRh1Hx8tnynifQIhtHNgw9hCMY21ORQi5s=' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://*.sharepoint.com https://cdn.jsdelivr.net; frame-src https://login.microsoftonline.com; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self' https://login.microsoftonline.com; object-src 'none'";
 if(c.MSAL_LOCAL===true)POLICY=POLICY.replace(/\s*https:\/\/cdn\.jsdelivr\.net/g,"");
 if(c.CSP!==false){var pm=document.createElement("meta");pm.httpEquiv="Content-Security-Policy";pm.content=POLICY;document.head.insertBefore(pm,document.head.firstChild)}
 var local=c.MSAL_LOCAL===true;
@@ -1628,7 +1628,7 @@ function onBehalfOptions(){
 function onBehalfPanel(){
  if(!isStaff())return "";
  return '<label class="fld"><span>Submit on behalf of</span><select id="n-onbehalf" name="onbehalf" data-keep><option value="">Myself</option>'+onBehalfOptions()+'<option value="__other__">Someone not listed\u2026</option></select></label>'+
-  '<div id="n-onbehalf-new" class="grid2" style="display:none"><label class="fld"><span>Their email</span><input id="n-ob-email" name="obemail" maxlength="160" data-keep placeholder="name@syayasan.edu.bn"></label>'+
+  '<div id="n-onbehalf-new" class="grid2" style="display:none"><div><label class="fld"><span>Their email</span><input id="n-ob-email" name="obemail" maxlength="160" data-keep placeholder="name@syayasan.edu.bn" autocomplete="off" autocapitalize="none" spellcheck="false"></label><div id="n-ob-sug" translate="no" style="display:none;margin-top:4px;max-height:260px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px"></div></div>'+
   '<label class="fld"><span>Their name</span><input id="n-ob-name" name="obname" maxlength="120" data-keep placeholder="Full name"></label></div>';
 }
 function resolveOnBehalf(v){
@@ -1993,6 +1993,70 @@ document.addEventListener("change",function(e){
  s.value=prev;if(prev===saved)delete s.dataset.dirty;
 });
 
+/* ============ email suggestions for "Someone not listed" ============ */
+var OB={timer:0,seq:0,found:[],noDir:false};
+/* people the helpdesk already knows: accounts and earlier requesters */
+function obKnown(q){
+ var m={};
+ function add(mail,name){mail=String(mail||"").trim().toLowerCase();if(ID_EMAIL.test(mail)&&name&&!m[mail])m[mail]={mail:mail,name:name}}
+ (S.accounts||[]).forEach(function(a){if(a.active!==false)add(a.mail||a.username,a.name)});
+ (S.tickets||[]).forEach(function(t){add(t.createdByMail||t.createdBy,t.createdByName)});
+ return Object.keys(m).map(function(k){return m[k]}).filter(function(p){return p.mail.indexOf(q)===0||(" "+p.name.toLowerCase()).indexOf(" "+q)>=0});
+}
+/* the school's Microsoft 365 directory. Never redirects, so the form is not lost. */
+async function obDirectory(q){
+ var tok;
+ try{
+  var acct=msalApp.getActiveAccount()||msalApp.getAllAccounts()[0];
+  tok=(await msalApp.acquireTokenSilent({scopes:["User.ReadBasic.All"],account:acct})).accessToken;
+ }catch(e){console.warn(e);OB.noDir=true;return []}
+ var v=q.replace(/'/g,"''");
+ var f=["mail","userPrincipalName","displayName","surname"].map(function(k){return "startswith("+k+",'"+v+"')"}).join(" or ");
+ var r=await fetch("https://graph.microsoft.com/v1.0/users?$select=displayName,mail,userPrincipalName&$top=10&$filter="+encodeURIComponent(f),{headers:{Authorization:"Bearer "+tok}});
+ if(!r.ok){if(r.status===401||r.status===403)OB.noDir=true;return []}
+ OB.noDir=false;
+ return ((await r.json()).value||[]).map(function(u){return {mail:String(u.mail||u.userPrincipalName||"").toLowerCase(),name:u.displayName||""}});
+}
+function obShow(list){
+ var box=$("#n-ob-sug"),inp=$("#n-ob-email");if(!box||!inp)return;
+ var q=inp.value.trim().toLowerCase(),dom=(CFG.ALLOWED_DOMAIN||"").toLowerCase(),seen={};
+ OB.found=list.filter(function(p){if(!p.mail||seen[p.mail]||(dom&&p.mail.slice(p.mail.lastIndexOf("@")+1)!==dom))return false;seen[p.mail]=1;return true}).slice(0,8);
+ /* a complete address that matches one person fills the name by itself */
+ var same=OB.found.filter(function(p){return p.mail===q})[0];
+ if(same){obFill(same);return}
+ var h=OB.found.map(function(p,i){return '<button type="button" data-act="obpick" data-i="'+i+'" style="display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--text);padding:9px 11px;cursor:pointer;overflow-wrap:anywhere"><b>'+esc(p.name)+'</b><br><span class="muted small">'+esc(p.mail)+'</span></button>'}).join("");
+ if(OB.noDir)h+='<div class="muted small" style="padding:9px 11px;font-weight:400">'+T("School directory search is not switched on. Showing people already in the helpdesk.")+'</div>';
+ box.innerHTML=h;box.style.display=h?"":"none";
+}
+function obHide(){clearTimeout(OB.timer);OB.seq++;var box=$("#n-ob-sug");if(box){box.innerHTML="";box.style.display="none"}}
+function obFill(p){
+ var inp=$("#n-ob-email"),nm=$("#n-ob-name");if(!inp||!nm)return;
+ obHide();
+ inp.value=p.mail;inp.dataset.dirty="1";
+ nm.value=p.name;nm.dataset.dirty="1";nm.dataset.auto=p.name;
+ syncNew();
+}
+function obSearch(){
+ var inp=$("#n-ob-email");if(!inp)return;
+ var q=inp.value.trim().toLowerCase();
+ obHide();
+ if(q.length<2)return;
+ var seq=OB.seq,known=obKnown(q.split("@")[0]).filter(function(p){return p.mail.indexOf(q)===0||q.indexOf("@")<0});
+ obShow(known);
+ if($("#n-ob-email").value.trim().toLowerCase()!==q)return;
+ seq=OB.seq;
+ OB.timer=setTimeout(function(){
+  obDirectory(q).then(function(d){if(seq===OB.seq)obShow(d.concat(known))}).catch(function(e){console.warn(e)});
+ },300);
+}
+document.addEventListener("input",function(e){
+ if(!e.target||e.target.id!=="n-ob-email")return;
+ /* the address changed, so remove a name that was filled in for the old one */
+ var nm=$("#n-ob-name");if(nm&&nm.dataset.auto&&nm.value===nm.dataset.auto){nm.value="";delete nm.dataset.auto}
+ obSearch();
+});
+document.addEventListener("click",function(e){if(e.target&&e.target.closest&&!e.target.closest("#n-ob-sug")&&e.target.id!=="n-ob-email")obHide()});
+
 /* ============ click actions ============ */
 var A={
  nav:function(el){go(el.dataset.v)},
@@ -2015,6 +2079,7 @@ var A={
  calprev:function(){var m=calModel();S.cal.focus=m.hm?addDays(m.anchor,-1):new Date(m.anchor.getFullYear(),m.anchor.getMonth()-1,1,12);S.cal.dir=-1;renderContent();S.cal.dir=0},
  calnext:function(){var m=calModel();S.cal.focus=m.hm?addDays(m.anchor,m.len):new Date(m.anchor.getFullYear(),m.anchor.getMonth()+1,1,12);S.cal.dir=1;renderContent();S.cal.dir=0},
  caltoday:function(){S.cal.focus=noon(new Date());S.cal.sel=todayKey();renderContent()},
+ obpick:function(el){var p=OB.found[+el.dataset.i];if(p)obFill(p)},
  assignme:function(){
   var s=$("#u-asg");if(!s||s.value===S.me.username||!confirmAssign(S.me.username))return;
   s.value=S.me.username;s.dataset.prev=s.value;s.dataset.dirty="1";
@@ -2577,6 +2642,7 @@ var MS={
 "Cover technician stopped":"Juruteknik ganti dihentikan",
 "Assign this complaint to yourself?":"Tugaskan aduan ini kepada diri anda?","Assign this complaint to this person?":"Tugaskan aduan ini kepada orang ini?","Remove the assigned technician from this complaint?":"Buang juruteknik yang ditugaskan daripada aduan ini?",
 "View only.":"Lihat sahaja.","This complaint is assigned to":"Aduan ini ditugaskan kepada","Only IT Support can change the assigned technician.":"Hanya IT Support boleh menukar juruteknik yang ditugaskan.","View only. This complaint is assigned to another technician.":"Lihat sahaja. Aduan ini ditugaskan kepada juruteknik lain.",
+"School directory search is not switched on. Showing people already in the helpdesk.":"Carian direktori sekolah belum diaktifkan. Memaparkan orang yang sudah ada dalam helpdesk.",
 "Stop sending alerts to":"Hentikan penghantaran amaran kepada",
 "Their role goes back to User.":"Peranan mereka kembali menjadi Pengguna.",
 "Welcome":"Selamat datang","Sign in to continue":"Log masuk untuk meneruskan","Report a problem":"Laporkan masalah","Track progress":"Jejak kemajuan","Get updates":"Dapatkan kemas kini","Secure sign-in with your school Microsoft account":"Log masuk selamat dengan akaun Microsoft sekolah anda",
@@ -3844,6 +3910,7 @@ function newReady(){
 }
 function syncNew(){
  var r=newReady();if(r===null)return;
+ var sel=document.getElementById("n-onbehalf"),ob=document.getElementById("n-onbehalf-new");if(sel&&ob)ob.style.display=sel.value==="__other__"?"":"none";
  var b=document.getElementById("n-submit"),h=document.getElementById("n-hint");
  if(b)b.disabled=!r||!!S.busy;
  if(h)h.style.display=r?"none":"";
