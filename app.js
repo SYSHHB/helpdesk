@@ -2750,7 +2750,7 @@ async function processMailbox(){
  var r=await gf(base+"/mailFolders/inbox/messages?$filter="+encodeURIComponent("isRead eq false")+"&$select=id,subject,from,body,bodyPreview,receivedDateTime&$orderby="+encodeURIComponent("receivedDateTime asc")+"&$top=30",{headers:{Prefer:'outlook.body-content-type="html"'}});
  if(!r.ok){
   if(!S.mbWarned){S.mbWarned=1;var e=await gerr(r);console.warn("mailbox",e);
-   if(r.status===403||r.status===401||r.status===404)mt("Email replies: cannot read the mailbox "+box+". Give technicians Full Access to this mailbox in Microsoft 365 admin, then sign out and in again.",{kind:"warn",ms:12000});}
+   /* no pop-up: the person using the helpdesk can do nothing about this; see the browser console */}
   return;
  }
  var list=(await r.json()).value||[];
