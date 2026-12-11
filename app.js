@@ -223,7 +223,9 @@ function techStats(user){
 function monthName(y,m){try{return new Date(Date.UTC(y,m,15)).toLocaleDateString(LANG==="ms"?"ms":"en",{month:"long",timeZone:"UTC"})}catch(e){return ""}}
 function techSummary(){
  if(!S.me||!isStaff()||isSup()||!S.dataReady||S.techSumShown)return;
- S.techSumShown=true;S.techSumOpen=true;
+ S.techSumShown=true;
+ if(!popOnce("trsum"))return;
+ S.techSumOpen=true;
  setTimeout(function(){
   var st=techStats(S.me.username);
   if(!S.me||!st.all||document.getElementById("wm3")||document.getElementById("wm")){S.techSumOpen=false;techPrompt();return}
@@ -248,6 +250,7 @@ function techSummary(){
 function supSummary(){
  if(!S.me||!isSup()||!S.dataReady||S.supSumShown)return;
  S.supSumShown=true;
+ if(!popOnce("supsum"))return;
  setTimeout(function(){
   if(!S.me||document.getElementById("wm3"))return;
   var users={},names={};
@@ -283,10 +286,10 @@ function trClose(){var b=document.getElementById("wm3");if(b)b.remove();S.techSu
 function techCases(user){return S.tickets.filter(function(t){return t.assignedTo===user&&(t.status==="progress"||t.status==="hold")})}
 /* 1. the technician is signed in: ask them, once a day, to update their cases */
 function techPrompt(){
- if(!S.me||!isStaff()||isSup()||!S.dataReady||S.techRemDay===todayKey()||S.techSumOpen||document.getElementById("wm3")||document.getElementById("wm")||document.getElementById("wm2"))return;
+ if(!S.me||!isStaff()||isSup()||!S.dataReady||ls.get("hd.once.techrem."+S.me.username)===todayKey()||S.techSumOpen||document.getElementById("wm3")||document.getElementById("wm")||document.getElementById("wm2"))return;
  var mine=techCases(S.me.username).sort(function(a,b){return (a.updatedAt||a.createdAt)-(b.updatedAt||b.createdAt)});
  if(!mine.length)return;
- S.techRemDay=todayKey();
+ ls.set("hd.once.techrem."+S.me.username,todayKey());
  var box=document.createElement("div");box.id="wm2";box.className="wm-bd";box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-labelledby","wm2-t");
  box.innerHTML='<div class="wm"><h2 id="wm2-t">'+esc(T("Please update your cases"))+'</h2><p class="muted">'+esc(T(mine.length===1?"You have # case that is not completed yet. Update the status or add a comment.":"You have # cases that are not completed yet. Update the status or add a comment.").replace("#",mine.length))+'</p><ul class="wm-list">'+
   mine.slice(0,5).map(function(t){return '<li><b translate="no">'+esc(t.id)+'</b> '+pill(t.status)+'<div class="muted small" translate="no">'+esc(t.title)+'</div><div class="muted small">'+esc(T("Last update"))+': '+esc(ago(t.updatedAt||t.createdAt))+'</div></li>'}).join("")+(mine.length>5?'<li class="muted small">+ '+(mine.length-5)+' '+esc(T("more"))+'</li>':'')+'</ul>'+
@@ -441,6 +444,7 @@ function welcomePrompt(){
  S.welcomeShown=true;
  var wanted=null;try{wanted=sessionStorage.getItem("hd.open")}catch(e){}
  if(wanted)return;                                   /* they came from an email link to one complaint */
+ if(!popOnce("wel"))return;
  /* the list can arrive empty for a moment before the real data, so look again a little later */
  setTimeout(function(){
   if(!S.me||isStaff()||S.view==="new"||document.getElementById("wm"))return;
@@ -650,6 +654,7 @@ async function logout(local){
  var em=S.me.username;
  try{await log("auth.logout",em,"")}catch(e){}
  try{sessionStorage.removeItem("hd.logged."+em)}catch(e){}
+ popReset(em);
  stopSubs();
  S.rp=null;S.me=null;S.tickets=[];S.notifs=[];S.accounts=[];S.audit=[];S.comments=[];S.sel=null;S.bell=false;S.err="";S.pending=null;
  S.f={status:"all",prio:"all",q:"",mine:false,special:""};
@@ -657,6 +662,9 @@ async function logout(local){
  if(local){clearMsalCache();try{if(msalApp)msalApp.setActiveAccount(null)}catch(e){}}
  else if(msalApp)msalApp.logoutRedirect({account:msalApp.getActiveAccount(),postLogoutRedirectUri:pageUrl()});
 }
+/* pop-ups that show once for each sign-in: a refresh does not show them again, signing out resets them */
+function popOnce(name){var k="hd.once."+name+"."+S.me.username;if(ls.get(k))return false;ls.set(k,"1");return true}
+function popReset(em){["wel","trsum","supsum","techrem"].forEach(function(n){ls.del("hd.once."+n+"."+em)})}
 function validUser(u){return /^[a-z0-9._-]{3,24}$/.test(u)}
 
 /* ============ views: auth ============ */
@@ -710,7 +718,7 @@ function navSections(){
  if(isMonitor())insight.push(["audit","shield","Audit log","Audit"]);
  if(insight.length)sec.push([T("Insights"),insight]);
  if(isAdmin())sec.push([T("Administration"),[["accounts","users","Accounts","Users"]]]);
- sec.push([T("Help"),[["guide","help","User guide","Guide"],["updates","updates","What's new","Updates"]]]);
+ sec.push([T("Help"),[["guide","help","User guide","Guide"]]]);
  return sec;
 }
 function titleOf(){
