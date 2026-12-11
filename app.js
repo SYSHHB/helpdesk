@@ -281,6 +281,31 @@ function promptConfirm(){
  if(!L.length)return;S.fuShown=true;buzz([30,60,30]);
  toast(L.length===1?"Is "+L[0].id+" 100% fixed? Tap to confirm.":"Please confirm "+L.length+" resolved complaints. Tap to see.",L.length===1?{kind:"new",ms:12000,ticket:L[0].id}:{kind:"new",ms:12000,special:"confirm"});
 }
+/* ============ "Do you want to make a complaint?" after a requester signs in ============ */
+function welcomePrompt(){
+ if(!S.me||isStaff()||S.welcomeShown||!S.dataReady)return;
+ S.welcomeShown=true;
+ var wanted=null;try{wanted=sessionStorage.getItem("hd.open")}catch(e){}
+ if(wanted)return;                                   /* they came from an email link to one complaint */
+ /* the list can arrive empty for a moment before the real data, so look again a little later */
+ setTimeout(function(){
+  if(!S.me||isStaff()||S.view==="new"||document.getElementById("wm"))return;
+  var mine=S.tickets.filter(function(t){return t.createdBy===S.me.username&&t.status!=="closed"});
+  var first=String(S.me.name||"").split(" ")[0],box=document.createElement("div");
+  box.id="wm";box.className="wm-bd";box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-labelledby","wm-t");
+  var h='<div class="wm"><h2 id="wm-t">'+esc(T(mine.length?"Do you want to make a new complaint?":"Do you want to make a complaint?"))+'</h2>';
+  if(!mine.length)h+='<p class="muted">'+esc(T("Report a problem to the IT technician."))+'</p>';
+  else{
+   h+='<p class="muted">'+esc(T(mine.length===1?"You still have # complaint that is not completed:":"You still have # complaints that are not completed:").replace("#",mine.length))+'</p><ul class="wm-list">'+
+    mine.slice(0,3).map(function(t){return '<li><b translate="no">'+esc(t.id)+'</b> '+pill(t.status)+'<div class="muted small" translate="no">'+esc(t.title)+'</div></li>'}).join("")+(mine.length>3?'<li class="muted small">+ '+(mine.length-3)+' '+esc(T("more"))+'</li>':'')+'</ul>';
+  }
+  h+='<div class="wm-btns"><button type="button" class="btn primary" data-act="welcomeyes">'+esc(T(mine.length?"Yes, new complaint":"Yes, make a complaint"))+'</button>'+
+   '<button type="button" class="btn" data-act="welcomeno" data-id="'+(mine.length===1?esc(mine[0].id):"")+'">'+esc(T(!mine.length?"No, show my dashboard":mine.length===1?"No, check my case update":"No, show my complaints"))+'</button></div></div>';
+  box.innerHTML=h;document.body.appendChild(box);buzz([20,40,20]);
+  var b=box.querySelector("button");if(b)try{b.focus({preventScroll:true})}catch(e){}
+ },700);
+}
+function welcomeClose(){var b=document.getElementById("wm");if(b)b.remove()}
 async function checkFollowup(){
  if(!S.me||!isStaff()||!S.notifReady||S.fuBusy||fuDays()<=0)return;
  var now=Date.now();
@@ -414,13 +439,13 @@ function syncBar(){
 function startSubs(){
  seenMap();
  S.dataReady=false;clearTimeout(S.dataT);S.dataT=setTimeout(function(){if(!S.dataReady){S.dataReady=true;render()}},6000);
- stopSubs();S.notifReady=false;S.staleShown=false;S.remPending={};S.fuShown=false;S.syncErr="";if(isStaff())S.staleTimer=setInterval(checkStale,300000);if(isStaff()){S.inboxTimer=setInterval(processInbox,60000);setTimeout(processInbox,4000)}
+ stopSubs();S.notifReady=false;S.staleShown=false;S.remPending={};S.fuShown=false;S.welcomeShown=false;S.syncErr="";if(isStaff())S.staleTimer=setInterval(checkStale,300000);if(isStaff()){S.inboxTimer=setInterval(processInbox,60000);setTimeout(processInbox,4000)}
  S.unsubs.push(S.db.doc("settings/team").onSnapshot(function(sn){S.team=(sn.exists&&sn.data().staff)||[];S.teamPaused=(sn.exists&&sn.data().paused)||{};S.teamLoaded=true;syncTeam()},function(e){console.warn(e)}));
  S.unsubs.push(S.db.doc("settings/alerts").onSnapshot(function(sn){var d=sn.exists?sn.data():{};S.alerts=Array.isArray(d.to)&&d.to.length?d.to:null;if(S.view==="accounts")renderContent()},function(e){console.warn(e)}));
  S.unsubs.push(S.db.doc("settings/cover").onSnapshot(function(sn){S.cover=(sn.exists&&sn.data().items)||[];if(S.view==="accounts")renderContent()},function(e){console.warn(e)}));
  S.unsubs.push(S.db.doc("settings/hijri").onSnapshot(function(sn){var d=sn.exists?sn.data():{};hOff=typeof d.adj==="number"?d.adj:-1;hStarts=d.starts||{};try{localStorage.setItem("hd.hijri",JSON.stringify({adj:hOff,starts:hStarts}))}catch(e){}render()},function(e){console.warn(e)}));
  var tq=isStaff()?col("tickets").orderBy("createdAt","desc").limit(1000):col("tickets").where("createdBy","==",S.me.username);
- S.unsubs.push(watch(tq,function(s){S.tickets=s.docs.map(function(d){var x=d.data();x.id=d.id;x.category=normCat(x.category);if(x.status==="resolved")x.status="closed";return x});S.dataReady=true;clearTimeout(S.dataT);render();checkStale();tryOpenWanted()},"tickets"));
+ S.unsubs.push(watch(tq,function(s){S.tickets=s.docs.map(function(d){var x=d.data();x.id=d.id;x.category=normCat(x.category);if(x.status==="resolved")x.status="closed";return x});S.dataReady=true;clearTimeout(S.dataT);render();checkStale();tryOpenWanted();welcomePrompt()},"tickets"));
  S.unsubs.push(watch(col("notifs").orderBy("ts","desc").limit(150),function(s){
   var fresh=s.docs.map(function(d){var x=d.data();x.id=d.id;return x});
   var added=S.notifReady?fresh.filter(function(n){return !S.notifs.some(function(o){return o.id===n.id})}):[];
@@ -841,11 +866,11 @@ function auditFiltered(){
 }
 function pgAudit(){
  var L=auditFiltered(),show=L.slice(0,S.auditN),ty=S.auditType||"all";
- return '<div class="page-h"><div><h1>Audit log</h1><p class="muted">Every sign-in, complaint, comment, email and account change. Latest 500 entries.</p></div><button class="btn" data-act="exportaudit">'+ico("down")+'Export CSV</button></div>'+
+ return '<div class="page-h"><div><h1>Audit log</h1><p class="muted">What happened, in plain words: who did what, and when. Latest 500 entries.</p></div><button class="btn" data-act="exportaudit">'+ico("down")+'Export CSV</button></div>'+
  '<div class="filters"><input class="q" id="au-q" data-filter="auq" data-keep type="search" value="'+esc(S.auditQ)+'" placeholder="Filter by person, action or complaint ID" aria-label="Filter audit log">'+
  '<select data-filter="autype" aria-label="Type of activity">'+AUDIT_TYPES.map(function(x){return '<option value="'+x[0]+'"'+(ty===x[0]?" selected":"")+'>'+x[1]+'</option>'}).join("")+'</select></div>'+
  '<p class="muted small" style="margin:-4px 0 10px">Showing '+show.length+' of '+L.length+'.</p>'+
- (show.length?'<ol class="aulist">'+auditCards(show)+'</ol>'+(L.length>show.length?'<div style="margin-top:12px;text-align:center"><button class="btn" data-act="auditmore">Show more</button></div>':''):'<div class="panel empty"><b>No entries</b>'+(S.audit.length?"Nothing matches that filter.":"Activity will be recorded here.")+'</div>');
+ (show.length?'<ol class="aulist aul2">'+auditCards(show)+'</ol>'+(L.length>show.length?'<div style="margin-top:12px;text-align:center"><button class="btn" data-act="auditmore">Show more</button></div>':''):'<div class="panel empty"><b>No entries</b>'+(S.audit.length?"Nothing matches that filter.":"Activity will be recorded here.")+'</div>');
 }
 
 /* ============ page: accounts ============ */
@@ -1182,6 +1207,8 @@ var A={
  calnext:function(){var m=calModel();S.cal.focus=m.hm?addDays(m.anchor,m.len):new Date(m.anchor.getFullYear(),m.anchor.getMonth()+1,1,12);S.cal.dir=1;renderContent();S.cal.dir=0},
  caltoday:function(){S.cal.focus=noon(new Date());S.cal.sel=todayKey();renderContent()},
  obpick:function(el){var p=OB.found[+el.dataset.i];if(p)obFill(p)},
+ welcomeyes:function(){welcomeClose();go("new")},
+ welcomeno:function(el){welcomeClose();if(el&&el.dataset.id)openTicket(el.dataset.id);else go("dashboard")},
  alertsave:function(){
   if(!isAdmin())return;
   var list=Array.prototype.map.call(document.querySelectorAll(".al-who:checked"),function(x){return x.value});
@@ -1758,6 +1785,7 @@ var MS={
 "View only.":"Lihat sahaja.","This complaint is assigned to":"Aduan ini ditugaskan kepada","Only IT Support can change the assigned technician.":"Hanya IT Support boleh menukar juruteknik yang ditugaskan.","View only. This complaint is assigned to another technician.":"Lihat sahaja. Aduan ini ditugaskan kepada juruteknik lain.",
 "School directory search is not switched on. Showing people already in the helpdesk.":"Carian direktori sekolah belum diaktifkan. Memaparkan orang yang sudah ada dalam helpdesk.",
 "Who gets email alerts":"Siapa menerima e-mel amaran","Tick who is emailed about new complaints, replies, updates and pending reminders. The assigned technician and cover technicians are always included.":"Tandakan siapa yang menerima e-mel tentang aduan baharu, balasan, kemas kini dan peringatan tertunggak. Juruteknik yang ditugaskan dan juruteknik ganti sentiasa disertakan.","Using your chosen list.":"Menggunakan senarai pilihan anda.","Not set yet: all staff get the alerts.":"Belum ditetapkan: semua kakitangan menerima amaran.","Other school emails":"E-mel sekolah lain","Separate more than one with a comma.":"Asingkan lebih daripada satu dengan koma.","Save list":"Simpan senarai","Send to all staff again":"Hantar semula kepada semua kakitangan","Alert list saved.":"Senarai amaran disimpan.","Not a school email:":"Bukan e-mel sekolah:","Choose at least one email.":"Pilih sekurang-kurangnya satu e-mel.","Email alert list changed":"Senarai e-mel amaran ditukar",
+"Do you want to make a complaint?":"Adakah anda mahu membuat aduan?","Do you want to make a new complaint?":"Adakah anda mahu membuat aduan baharu?","Report a problem to the IT technician.":"Laporkan masalah kepada juruteknik IT.","You still have # complaint that is not completed:":"Anda masih mempunyai # aduan yang belum selesai:","You still have # complaints that are not completed:":"Anda masih mempunyai # aduan yang belum selesai:","Yes, make a complaint":"Ya, buat aduan","Yes, new complaint":"Ya, aduan baharu","No, show my dashboard":"Tidak, tunjukkan papan pemuka saya","No, check my case update":"Tidak, semak kemas kini aduan saya","No, show my complaints":"Tidak, tunjukkan aduan saya","more":"lagi",
 "Stop sending alerts to":"Hentikan penghantaran amaran kepada",
 "Their role goes back to User.":"Peranan mereka kembali menjadi Pengguna.",
 "Welcome":"Selamat datang","Sign in to continue":"Log masuk untuk meneruskan","Report a problem":"Laporkan masalah","Track progress":"Jejak kemajuan","Get updates":"Dapatkan kemas kini","Secure sign-in with your school Microsoft account":"Log masuk selamat dengan akaun Microsoft sekolah anda",
@@ -2887,16 +2915,60 @@ function auditKind(a){
  return "other";
 }
 var AUDIT_TYPES=[["all","All activity"],["auth","Sign-ins"],["tkt","Complaint changes"],["cmt","Comments"],["acct","Accounts and settings"],["mail","Emails"],["bad","Problems"],["other","Exports"]];
+/* one plain sentence for each log entry, e.g. "Zulfa Zaini changed IT-2026-0012 from Open to Completed" */
+function auditSentence(a,who,T0){
+ var d=String(a.detail||""),n="<b translate=\"no\">"+esc(who||"Someone")+"</b>",t=T0||"",sub="",txt,m,ac=String(a.action||"");
+ function q(x){return x?'<div class="ar-sub">\u201c'+esc(fmtIds(x))+'\u201d</div>':""}
+ function st(x){return esc(String(x).replace(/\bClosed\b/g,"Completed"))}
+ switch(ac){
+  case "auth.login":txt=n+" signed in";break;
+  case "auth.logout":txt=n+" signed out";break;
+  case "auth.idle":txt=n+" was signed out because of no activity";break;
+  case "auth.failed":txt=n+" had a failed sign-in";break;
+  case "auth.register":txt=n+" registered";break;
+  case "ticket.create":txt=n+" submitted complaint "+t;sub=q(d);break;
+  case "ticket.status":m=/^(.+) to (.+)$/.exec(d);txt=n+" changed "+t+(m?" from <b>"+st(m[1])+"</b> to <b>"+st(m[2])+"</b>":" status");break;
+  case "ticket.priority":m=/^(.+) to (.+)$/.exec(d);txt=n+" changed urgency of "+t+(m?" from <b>"+esc(m[1])+"</b> to <b>"+esc(m[2])+"</b>":"");break;
+  case "ticket.assign":txt=/^unassigned$/i.test(d)?n+" removed the technician from "+t:n+" assigned "+t+" to <b>"+esc(d)+"</b>";break;
+  case "ticket.due":txt=/cleared/i.test(d)?n+" cleared the Expected Completion of "+t:n+" set the Expected Completion of "+t+" to <b>"+esc(d)+"</b>";break;
+  case "ticket.progress":m=/^(.+) to (.+)$/.exec(d);txt=n+" changed progress of "+t+(m?" from "+esc(m[1])+" to <b>"+esc(m[2])+"</b>":"");break;
+  case "ticket.reopen":txt=n+" reopened "+t;break;
+  case "ticket.confirm":txt=n+" confirmed "+t+" is fixed";break;
+  case "comment.public":txt=n+" commented on "+t;sub=q(d);break;
+  case "comment.internal":txt=n+" added an internal note on "+t;sub=q(d);break;
+  case "comment.email":txt=n+" replied by email on "+t;sub=q(d);break;
+  case "update.message":txt=n+" sent a message to the requester on "+t;sub=q(d);break;
+  case "email.sent":txt="Email sent"+(t?" about "+t:"");sub=d?'<div class="ar-sub">To: '+esc(d.replace(/\s*\(.*$/,""))+'</div>':"";break;
+  case "email.failed":txt="Email could not be sent"+(t?" for "+t:"");sub=q(d);break;
+  case "email.ignored":txt="An email reply was ignored"+(t?" ("+t+")":"");sub=q(d);break;
+  case "alert.followup":txt="Follow-up email sent for "+t;break;
+  case "alert.stale":txt="Reminder email sent for pending complaints";sub=q(d);break;
+  case "account.create":txt=n+" created account "+t;break;
+  case "account.update":txt=n+" updated account "+t;sub=q(d);break;
+  case "account.delete":txt=n+" deleted account "+t;break;
+  case "account.enable":txt=n+" enabled account "+t;break;
+  case "account.disable":txt=n+" disabled account "+t;break;
+  case "mail.pause":txt=n+" paused emails for "+t;break;
+  case "mail.resume":txt=n+" resumed emails for "+t;break;
+  case "cover.add":txt=n+" added cover technician "+t;break;
+  case "cover.stop":txt=n+" stopped cover technician "+t;break;
+  case "settings.alerts":txt=n+" changed who gets email alerts";sub=q(d);break;
+  case "settings.hijri":txt=n+" changed the calendar setting";sub=q(d);break;
+  case "settings.counter":txt=n+" changed ticket numbering";sub=q(d);break;
+  case "settings.signup":txt=n+" created the sign-up link";break;
+  case "export":txt=n+" exported "+(t||"data");break;
+  default:txt=n+" \u2013 "+esc(ACTIONS[ac]||ac)+(t?" "+t:"");sub=q(d);
+ }
+ return '<div class="ar-tx">'+txt+'</div>'+sub;
+}
 function auditCards(list){
  var out="",day="",today=todayKey(),yest=ymd(addDays(noon(new Date()),-1));
  list.forEach(function(a){
   var d=new Date(a.ts),k=ymd(d);
   if(k!==day){day=k;out+='<li class="au-day"><span>'+(k===today?"Today":k===yest?"Yesterday":esc(fmtG(a.ts)))+'</span>'+(hOK?'<small translate="no">'+esc(fmtH(a.ts))+'</small>':'')+'</li>'}
   var kind=auditKind(a),who=a.actorName||a.actor||"",tk=(a.target&&/IT-SYSHHB|SYSHHB-IT|^IT-\d{4}-\d+/i.test(a.target))?findTicketByAnyId(String(a.target).toUpperCase()):null;
-  out+='<li class="au k-'+kind+'"><div class="au-top"><span class="act">'+esc(ACTIONS[a.action]||a.action)+'</span><time translate="no" datetime="'+d.toISOString()+'">'+esc(fmtG(a.ts))+', '+tF.format(d)+'</time></div>'+
-   '<div class="au-who"><span class="av sm" style="background:'+avColor(who)+'" aria-hidden="true">'+esc(initials(who))+'</span><div><b translate="no">'+esc(who)+'</b>'+(ROLES[a.role]?' <span class="muted small">'+esc(ROLES[a.role])+'</span>':'')+(a.actor&&a.actor!==who?'<div class="muted small" translate="no">'+esc(a.actor)+'</div>':'')+'</div></div>'+
-   (a.target?'<div class="au-row"><span class="lbl">Target</span>'+(tk?'<span><button class="link" data-act="open" data-id="'+esc(tk.id)+'" translate="no">'+esc(fmtIds(a.target))+'</button></span>':'<span translate="no">'+esc(fmtIds(a.target))+'</span>')+'</div>':'')+
-   (a.detail?'<div class="au-row"><span class="lbl">Details</span><span translate="no">'+esc(fmtIds(a.detail))+'</span></div>':'')+'</li>';
+  var T0=a.target?(tk?'<button class="link" data-act="open" data-id="'+esc(tk.id)+'" translate="no">'+esc(fmtIds(a.target))+'</button>':'<b translate="no">'+esc(fmtIds(a.target))+'</b>'):"";
+  out+='<li class="ar k-'+kind+'" title="'+esc((a.actor||"")+(ROLES[a.role]?" ("+ROLES[a.role]+")":""))+'"><time translate="no" datetime="'+d.toISOString()+'">'+tF.format(d)+'</time><i class="ar-dot" aria-hidden="true"></i><div class="ar-body">'+auditSentence(a,who,T0)+'</div></li>';
  });
  return out;
 }
