@@ -30,7 +30,7 @@ if(c.CSP!==false){var pm=document.createElement("meta");pm.httpEquiv="Content-Se
 var local=c.MSAL_LOCAL===true;
 var sri=(!local&&c.MSAL_SRI)?String(c.MSAL_SRI).replace(/[^A-Za-z0-9+\/=_ -]/g,""):"";
 document.write('<script src="'+(local?'msal-browser.min.js':'https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js')+'"'+(sri?' integrity="'+sri+'" crossorigin="anonymous"':'')+'><\/script>');})();</script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=11"></script>
 <script src="update.js"></script>
 </body>
 </html>

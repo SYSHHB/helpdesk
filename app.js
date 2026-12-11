@@ -9,7 +9,7 @@ function normCat(c){return {"Network / WiFi / Lan / Internet":CATS[2],"Computer 
 var ROLES={user:"User",technician:"Technician",supervisor:"Supervisor",admin:"Admin"};
 var ACTIONS={"auth.login":"Signed in","auth.logout":"Signed out","auth.failed":"Failed sign-in","auth.register":"Registered",
 "mail.pause":"Emails paused (on leave)","mail.resume":"Emails resumed","cover.add":"Cover technician added","cover.stop":"Cover technician stopped","settings.counter":"Ticket numbering changed","alert.stale":"Pending alert sent","account.create":"Account created","account.update":"Account updated","account.delete":"Account deleted","email.sent":"Email sent","email.failed":"Email failed","account.enable":"Account enabled","account.disable":"Account disabled",
-"ticket.create":"Complaint submitted","ticket.status":"Status changed","auth.idle":"Signed out (inactive)","settings.signup":"Sign-up link created","ticket.priority":"Urgency changed","ticket.assign":"Assignment changed","ticket.due":"Expected Completion changed",
+"ticket.create":"Complaint submitted","ticket.status":"Status changed","auth.idle":"Signed out (inactive)","sec.blocked":"Blocked action","settings.signup":"Sign-up link created","ticket.priority":"Urgency changed","ticket.assign":"Assignment changed","ticket.due":"Expected Completion changed",
 "ticket.progress":"Progress changed","ticket.reopen":"Complaint reopened","ticket.confirm":"Requester confirmed fixed","alert.followup":"Follow-up sent","comment.public":"Comment added","comment.email":"Comment by email","email.ignored":"Email reply ignored","comment.internal":"Internal note added",
 "update.message":"Technician update","settings.hijri":"Calendar setting","settings.alerts":"Email alert list changed","alert.techremind":"Reminder sent to technician","export":"Export"};
 var DAY=864e5;
@@ -156,6 +156,11 @@ function syncTeam(){
  S.teamBusy=true;
  S.db.doc("settings/team").set({staff:want,paused:wantP}).then(function(){S.team=want;S.teamPaused=wantP}).catch(function(e){console.warn(e)}).then(function(){S.teamBusy=false});
 }
+/* true when this account is the only active administrator left */
+function lastAdmin(u){
+ var ad=(S.accounts||[]).filter(function(a){return a.role==="admin"&&a.active!==false});
+ return ad.length<=1&&ad.some(function(a){return a.username===u});
+}
 function isAdmin(){return !!S.me&&roleOf()==="admin"}
 /* ============ assigned complaints are locked ============ */
 /* only these accounts may move an assigned complaint to someone else (config.js: CASE_MANAGERS) */
@@ -169,6 +174,14 @@ function viewOnly(t){return !!t&&isStaff()&&!!t.assignedTo&&t.assignedTo!==S.me.
 /* the person may neither work on it nor reply as the requester */
 function blocked(t){
  if(!viewOnly(t)||t.createdBy===S.me.username)return false;
+ try{
+  S.blkLog=S.blkLog||{};var nw=Date.now();
+  if(!S.blkLog[t.id]||nw-S.blkLog[t.id]>60000){
+   S.blkLog[t.id]=nw;
+   var o=(S.accounts||[]).filter(function(x){return x.username===t.assignedTo})[0];
+   log("sec.blocked",t.id,"Complaint is assigned to "+(o&&o.name||t.assignedTo))
+  }
+ }catch(e){console.warn(e)}
  toast(T("View only. This complaint is assigned to another technician."),{kind:"warn"});return true;
 }
 function isActive(t){return t.status!=="resolved"&&t.status!=="closed"}
@@ -563,6 +576,16 @@ async function log(action,target,detail){
  if(!S.db)return;
  try{await col("audit").add({ts:Date.now(),actor:S.me?S.me.username:"anonymous",actorName:S.me?S.me.name:"",role:S.me?S.me.role:"-",action:action,target:target||"",detail:detail||""})}catch(e){console.warn(e)}
 }
+/* write an entry for someone who is not (or not yet) signed in, e.g. a disabled account */
+function logAs(actor,action,target,detail){
+ if(!S.db)return;
+ try{col("audit").add({ts:Date.now(),actor:actor||"anonymous",actorName:"",role:"-",action:action,target:target||"",detail:detail||""}).catch(function(e){console.warn(e)})}catch(e){console.warn(e)}
+}
+/* a short, harmless description of the device, e.g. "Phone, Chrome" */
+function devLabel(){
+ var u=navigator.userAgent||"",d=/android|iphone|ipad|ipod/i.test(u)?"Phone":"Computer",b=/edga|edg\//i.test(u)?"Edge":/firefox|fxios/i.test(u)?"Firefox":/chrome|crios/i.test(u)?"Chrome":/safari/i.test(u)?"Safari":"Browser";
+ return d+", "+b;
+}
 async function notify(to,text,ticketId,kind){
  try{await col("notifs").add({ts:Date.now(),to:to,text:text,ticketId:ticketId||"",kind:kind||"info",by:S.me.username,byName:S.me.name})}catch(e){console.warn(e)}
 }
@@ -617,7 +640,7 @@ function startSubs(){
  },"notifications"));
  if(isStaff())S.unsubs.push(watch(col("accounts"),function(s){S.accounts=s.docs.map(function(d){var x=d.data();x.id=d.id;return x});syncTeam();render()},"accounts"));
  if(isAdmin())S.unsubs.push(S.db.doc("settings/ticketcounter").onSnapshot(function(sn){S.counter=sn.exists?sn.data():{};if(S.view==="accounts")renderContent()},function(e){console.warn(e)}));
- if(isMonitor())S.unsubs.push(watch(col("audit").orderBy("ts","desc").limit(500),function(s){S.audit=s.docs.map(function(d){var x=d.data();x.id=d.id;return x});if(S.view==="audit")renderContent()},"audit log"));
+ if(isMonitor())S.unsubs.push(watch(col("audit").orderBy("ts","desc").limit(500),function(s){S.audit=s.docs.map(function(d){var x=d.data();x.id=d.id;return x}).filter(function(x){return isAdmin()||!/^sec\.|^auth\.failed$/.test(String(x.action||""))});if(S.view==="audit")renderContent()},"audit log"));
 }
 function subComments(id){
  if(S.cUnsub){S.cUnsub();S.cUnsub=null}
@@ -633,6 +656,7 @@ function subComments(id){
 /* ============ navigation ============ */
 function go(v){
  if(v==="tickets"&&!isStaff())v="dashboard";
+ if(S.me&&((v==="accounts"&&!isAdmin())||(v==="audit"&&!isMonitor()))){log("sec.blocked",v,"Tried to open the "+(v==="audit"?"audit log":"accounts page")+" without permission");v="dashboard"}
  S.view=v;S.bell=false;S.sheet=false;
  if(v!=="ticket"){S.sel=null;subComments(null)}
  clearKeep();render();window.scrollTo(0,0);enter();
@@ -656,7 +680,7 @@ async function logout(local){
  try{sessionStorage.removeItem("hd.logged."+em)}catch(e){}
  popReset(em);
  stopSubs();
- S.rp=null;S.me=null;S.tickets=[];S.notifs=[];S.accounts=[];S.audit=[];S.comments=[];S.sel=null;S.bell=false;S.err="";S.pending=null;
+ S.rp=null;S.me=null;S.tickets=[];S.notifs=[];S.accounts=[];S.audit=[];S.team=[];S.alerts=null;S.cover=[];S.counter=null;S.blkLog={};S.comments=[];S.sel=null;S.bell=false;S.err="";S.pending=null;
  S.f={status:"all",prio:"all",q:"",mine:false,special:""};
  root.dataset.mode="";render();
  if(local){clearMsalCache();try{if(msalApp)msalApp.setActiveAccount(null)}catch(e){}}
@@ -926,7 +950,7 @@ function pgTicket(){
  var t=curTicket();
  if(!t)return '<div class="crumb"><button class="link" data-act="nav" data-v="tickets">Back to complaints</button></div><div class="panel empty"><b>Complaint not found</b>It may have been removed, or you may not have access to it.</div>';
  var staff=isStaff()&&!viewOnly(t),mineT=t.createdBy===S.me.username;markSeen(t.id);
- var meta='<dl class="meta"><div><dt>Requested by</dt><dd>'+esc(t.createdByName)+(isStaff()&&phoneFor(t)?'<div class="small" style="margin-top:4px">'+waLinks(phoneFor(t),t)+'</div>':'')+(isStaff()?emailRow(t):'')+'</dd></div><div><dt>Location</dt><dd>'+esc(t.location||"Not given")+'</dd></div>'+
+ var meta='<dl class="meta"><div><dt>Requested by</dt><dd>'+esc(t.createdByName)+(isStaff()?contactRows(t):'')+'</dd></div><div><dt>Location</dt><dd>'+esc(t.location||"Not given")+'</dd></div>'+
  '<div><dt>Category</dt><dd>'+catHTML(t.category)+'</dd></div><div><dt>Assigned to</dt><dd>'+esc(t.assignedName||"Not assigned yet")+'</dd></div><div><dt>First attended</dt><dd>'+(t.attendedAt?dualT(t.attendedAt)+'<br><span class="muted small">by '+esc(t.attendedByName||"")+'</span>':'Not yet')+'</dd></div>'+
  '<div><dt>Submitted</dt><dd>'+dualT(t.createdAt)+'</dd></div><div><dt>Expected Completion</dt><dd>'+dualYmd(t.due)+(isOverdue(t)?' <span class="over">Overdue</span>':'')+'</dd></div>'+
  '</dl>';
@@ -1228,9 +1252,17 @@ var F={
   var ph=normPhone(v.phone);
   if(!ph)throw new Error("Enter a valid phone number.");
   if(!(v.dept||"").trim())throw new Error("Choose the staff group.");
+  var roleNote=ROLES[v.role];
+  if(ex&&v.role!==ex.role){
+   if(ex.role==="admin"&&lastAdmin(email))throw new Error("This is the last administrator. Make someone else an administrator first.");
+   if(!window.confirm(T("Change the role of")+" "+(ex.name||email)+"\n"+email+"\n\n"+ROLES[ex.role]+"  \u2192  "+ROLES[v.role]))return;
+   roleNote="Role changed from "+ROLES[ex.role]+" to "+ROLES[v.role];
+  }else if(!ex&&v.role!=="user"){
+   if(!window.confirm(T("Create this account with the role")+" "+ROLES[v.role]+"?\n"+email))return;
+  }
   var rec=Object.assign({},ex||{},{username:email,email:email,name:name,role:v.role,dept:(v.dept||"").trim(),phone:ph,active:ex?ex.active!==false:true,createdAt:ex?ex.createdAt:Date.now()});
   await ref.set(rec);
-  await log(ex?"account.update":"account.create",email,ROLES[v.role]);
+  await log(ex?"account.update":"account.create",email,roleNote);
   if(!ex)inviteSafe(email);
   S.acctEdit="";S.acctFormOpen=false;clearKeep();toast("Account saved.");
  })}
@@ -1452,6 +1484,7 @@ var A={
  testmail:function(){return testMail()},
  delacct:function(el){
   var u=el.dataset.u;if(!u||u===S.me.username)return;
+  if(lastAdmin(u)){toast(T("This is the last administrator. Make someone else an administrator first."),{kind:"warn"});return}
   if(!window.confirm(T("Delete this account? The person can sign in again later and will be added as a normal user.")+"\n\n"+u))return;
   return withBusy(async function(){await S.db.doc("accounts/"+u).delete();await log("account.delete",u,"");toast("Account deleted.")});
  },
@@ -1547,7 +1580,12 @@ var A={
  })},
  toggleacct:function(el){return withBusy(async function(){
   var u=el.dataset.u,a=S.accounts.filter(function(x){return x.username===u})[0];if(!a||u===S.me.username)return;
-  var on=a.active===false;await S.db.doc("accounts/"+u).update({active:on});await log(on?"account.enable":"account.disable",u,"");
+  var on=a.active===false;
+  if(!on){
+   if(lastAdmin(u))throw new Error("This is the last administrator. Make someone else an administrator first.");
+   if(!window.confirm(T("Disable this account? The person will not be able to sign in.")+"\n\n"+u))return;
+  }
+  await S.db.doc("accounts/"+u).update({active:on});await log(on?"account.enable":"account.disable",u,"");
  })}
 };
 
@@ -1954,7 +1992,7 @@ var MS={
 "Please update your cases":"Sila kemas kini aduan anda","You have # case that is not completed yet. Update the status or add a comment.":"Anda mempunyai # aduan yang belum selesai. Kemas kini status atau tambah komen.","You have # cases that are not completed yet. Update the status or add a comment.":"Anda mempunyai # aduan yang belum selesai. Kemas kini status atau tambah komen.","Last update":"Kemas kini terakhir","Update it now":"Kemas kini sekarang","Show my cases":"Tunjukkan aduan saya","Later":"Kemudian",
 "Hello":"Helo","Here is your report of the cases assigned to you.":"Ini laporan aduan yang ditugaskan kepada anda.","This month":"Bulan ini","Last month":"Bulan lepas","This year":"Tahun ini","case handled":"aduan dikendalikan","cases handled":"aduan dikendalikan","Completed":"Selesai","Pending":"Belum selesai","No cases":"Tiada aduan","Pending now, all months:":"Belum selesai sekarang, semua bulan:","Close":"Tutup",
 "Here is the team report: cases handled by each technician.":"Ini laporan pasukan: aduan yang dikendalikan oleh setiap juruteknik.","All technicians":"Semua juruteknik","Pending now":"Belum selesai sekarang","Not assigned to anyone yet:":"Belum ditugaskan kepada sesiapa:","Months:":"Bulan:",
-"Stop sending alerts to":"Hentikan penghantaran amaran kepada",
+"Contact details are hidden. This complaint is assigned to another technician.":"Butiran perhubungan disembunyikan. Aduan ini ditugaskan kepada juruteknik lain.","Change the role of":"Tukar peranan","Create this account with the role":"Cipta akaun ini dengan peranan","This is the last administrator. Make someone else an administrator first.":"Ini pentadbir terakhir. Jadikan orang lain pentadbir dahulu.","Disable this account? The person will not be able to sign in.":"Lumpuhkan akaun ini? Orang itu tidak dapat log masuk.","Stop sending alerts to":"Hentikan penghantaran amaran kepada",
 "Their role goes back to User.":"Peranan mereka kembali menjadi Pengguna.",
 "Welcome":"Selamat datang","Sign in to continue":"Log masuk untuk meneruskan","Report a problem":"Laporkan masalah","Track progress":"Jejak kemajuan","Get updates":"Dapatkan kemas kini","Secure sign-in with your school Microsoft account":"Log masuk selamat dengan akaun Microsoft sekolah anda",
 "Security checks":"Semakan keselamatan","Create the fingerprint":"Cipta cap jari","Stay signed in":"Kekal log masuk","Signed out (inactive)":"Dilog keluar (tidak aktif)",
@@ -2599,12 +2637,12 @@ async function afterLogin(acct){
   var a=snap.data();
   if(a.mail!==myMail){a.mail=myMail;try{await S.db.doc("accounts/"+email).update({mail:myMail})}catch(e){console.warn(e)}}
   if(a.active!==false&&(!a.confirmedAt||!a.phone||!a.dept)){S.pending={email:email,name:a.name||name,mail:myMail,dept:a.dept||"",phone:a.phone||"",existing:true};S.loading=false;render();return}
-  if(a.active===false){fatal("This account is disabled. Ask an administrator to enable it.","Account disabled");return}
+  if(a.active===false){logAs(email,"auth.failed",email,"Tried to sign in, but the account is disabled ("+devLabel()+")");fatal("This account is disabled. Ask an administrator to enable it.","Account disabled");return}
   S.loading=false;
   await startSession(Object.assign({},a,{username:email}));
   if(a.role==="admin"&&G.mode!=="share")autoLink();
   var k="hd.logged."+email;
-  if(!sessionStorage.getItem(k)){try{sessionStorage.setItem(k,"1")}catch(e){}log("auth.login",email,ROLES[a.role])}
+  if(!sessionStorage.getItem(k)){try{sessionStorage.setItem(k,"1")}catch(e){}log("auth.login",email,ROLES[a.role]+" \u00b7 "+devLabel())}
  }catch(e){console.warn(e);fatal(e.message||"Something went wrong while connecting.",(e.message||"").indexOf(OPEN_MSG)===0?"Almost there":"Can’t connect")}
 }
 function signupPanel(){
@@ -2853,6 +2891,19 @@ function emailRow(t){
  if(!isAdmin())return '<div class="small muted" style="margin-top:4px">'+T("No email on file")+'</div>';
  return '<div class="small" style="margin-top:4px"><button type="button" class="link" data-act="editmail" data-id="'+esc(t.id)+'">'+T("Add their email")+'</button></div>';
 }
+/* staff may see a requester's phone and email only on complaints they can work on: unassigned, their own, or as a supervisor or administrator */
+function canSeeContact(t){
+ if(!isStaff())return true;
+ if(isMonitor()||canReassign())return true;
+ return !t.assignedTo||t.assignedTo===S.me.username||t.createdBy===S.me.username;
+}
+function maskPhone(p){var d=String(p||"").replace(/\D/g,"");return d.length>=4?"\u2022\u2022\u2022\u2022 "+d.slice(-3):"\u2022\u2022\u2022\u2022"}
+function maskEmail(e){e=String(e||"");var i=e.indexOf("@");return i>0?e.charAt(0)+"\u2022\u2022\u2022"+e.slice(i):"\u2022\u2022\u2022"}
+function contactRows(t){
+ if(canSeeContact(t))return (phoneFor(t)?'<div class="small" style="margin-top:4px">'+waLinks(phoneFor(t),t)+'</div>':'')+emailRow(t);
+ var ph=phoneFor(t),em=mailFor(t);
+ return '<div class="small muted" style="margin-top:4px" translate="no">'+(ph?esc(maskPhone(ph)):"")+(ph&&em?" \u00b7 ":"")+(em?esc(maskEmail(em)):"")+'</div><div class="small muted">'+T("Contact details are hidden. This complaint is assigned to another technician.")+'</div>';
+}
 function phoneFor(t){
  if(t.createdByPhone)return t.createdByPhone;
  var a=S.accounts.filter(function(x){return x.username===t.createdBy})[0];
@@ -3074,7 +3125,7 @@ function navBadge(){var n=S.tickets.filter(unseen).length;return n?'<span class=
 /* ============ audit log as readable cards ============ */
 function auditKind(a){
  var x=String(a.action||"");
- if(/failed|ignored/.test(x))return "bad";
+ if(/failed|ignored/.test(x)||x.indexOf("sec.")===0)return "bad";
  if(x.indexOf("auth.")===0)return "auth";
  if(x.indexOf("account.")===0||x.indexOf("settings.")===0||x.indexOf("cover.")===0||x.indexOf("mail.")===0)return "acct";
  if(x.indexOf("email.")===0||x.indexOf("alert.")===0)return "mail";
@@ -3089,10 +3140,11 @@ function auditSentence(a,who,T0){
  function q(x){return x?'<div class="ar-sub">\u201c'+esc(fmtIds(x))+'\u201d</div>':""}
  function st(x){return esc(String(x).replace(/\bClosed\b/g,"Completed"))}
  switch(ac){
-  case "auth.login":txt=n+" signed in";break;
+  case "auth.login":txt=n+" signed in";sub=d?'<div class="ar-sub">'+esc(d)+'</div>':"";break;
   case "auth.logout":txt=n+" signed out";break;
   case "auth.idle":txt=n+" was signed out because of no activity";break;
-  case "auth.failed":txt=n+" had a failed sign-in";break;
+  case "auth.failed":txt=n+" had a failed sign-in";sub=d?'<div class="ar-sub">'+esc(d)+'</div>':"";break;
+  case "sec.blocked":txt=t&&/^IT-/.test(String(a.target||""))?n+" tried to change "+t+" but was blocked":n+" was blocked";sub=d?'<div class="ar-sub">'+esc(d)+'</div>':"";break;
   case "auth.register":txt=n+" registered";break;
   case "ticket.create":txt=n+" submitted complaint "+t;sub=q(d);break;
   case "ticket.status":m=/^(.+) to (.+)$/.exec(d);txt=n+" changed "+t+(m?" from <b>"+st(m[1])+"</b> to <b>"+st(m[2])+"</b>":" status");break;
@@ -3449,7 +3501,7 @@ function fitCats(width,min,max){var size=max;for(;size>min;size-=0.25){var w=0;C
 function fitOne(c,width,min,max){var size=max;for(;size>min;size-=0.25){if(catWidth(c||"Select…",size)<=width)break}return size}
 
 /* ============ security: sign out after inactivity ============ */
-function idleLimit(){var m=(window.HELPDESK_CONFIG||{}).IDLE_MINUTES;if(typeof m!=="number")m=30;return m>0?m*60000:0}
+function idleLimit(){var m=(window.HELPDESK_CONFIG||{}).IDLE_MINUTES;if(typeof m!=="number")m=15;return m>0?m*60000:0}
 function clearMsalCache(){
  [localStorage,sessionStorage].forEach(function(st){try{Object.keys(st).forEach(function(k){if(k.indexOf("msal.")===0||(CFG.CLIENT_ID&&k.indexOf(CFG.CLIENT_ID)>=0))st.removeItem(k)})}catch(e){}});
 }
@@ -3676,13 +3728,13 @@ async function afterLoginApi(acct){
   var me=await apiCall("GET","me");
   if(!me.exists){S.pending={email:email,name:me.name||name,mail:myMail};S.loading=false;render();return}
   var a=me.account;
-  if(a.active===false){fatal("This account is disabled. Ask an administrator to enable it.","Account disabled");return}
+  if(a.active===false){logAs(email,"auth.failed",email,"Tried to sign in, but the account is disabled ("+devLabel()+")");fatal("This account is disabled. Ask an administrator to enable it.","Account disabled");return}
   if(a.mail!==myMail){a.mail=myMail;try{await S.db.doc("accounts/"+email).update({mail:myMail})}catch(e){console.warn(e)}}
   if(!a.confirmedAt||!a.phone||!a.dept){S.pending={email:email,name:a.name||name,mail:myMail,dept:a.dept||"",phone:a.phone||"",existing:true};S.loading=false;render();return}
   S.loading=false;
   await startSession(Object.assign({},a,{username:email}));
   var k="hd.logged."+email;
-  if(!sessionStorage.getItem(k)){try{sessionStorage.setItem(k,"1")}catch(e){}log("auth.login",email,ROLES[a.role])}
+  if(!sessionStorage.getItem(k)){try{sessionStorage.setItem(k,"1")}catch(e){}log("auth.login",email,ROLES[a.role]+" \u00b7 "+devLabel())}
  }catch(e){
   console.warn(e);
   if(e.status===403&&/disabled/i.test(e.message))fatal("This account is disabled. Ask an administrator to enable it.","Account disabled");

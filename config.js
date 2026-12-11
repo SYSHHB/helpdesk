@@ -76,12 +76,12 @@ window.HELPDESK_CONFIG = {
   /* The helpdesk refuses to be shown inside another website (protects against click-tricking).
      Set to true only if you deliberately embed it, for example in a Teams tab. */
   ALLOW_FRAMING: false,
-  /* 0 = never sign people out automatically: they stay signed in until they tap sign out.
-     To turn automatic sign-out on, put the number of idle minutes here, for example 30. */
-  IDLE_MINUTES: 0,
+  /* Automatic sign-out after this many idle minutes (a warning shows 1 minute before).
+     0 = never sign people out automatically. */
+  IDLE_MINUTES: 15,
   /* false = only the helpdesk signs out (one tap to sign back in).
      true = also sign out of the Microsoft account on this phone (asks for the password again). */
-  IDLE_FULL_SIGNOUT: false,
+  IDLE_FULL_SIGNOUT: true,
   /* Fingerprint that locks the Microsoft sign-in library. Create it in the helpdesk:
      Accounts > Security checks > Create the fingerprint, then paste the line here. */
   MSAL_SRI: "sha384-OJTwghM0Gh3Zc+gmd6l0lz1pFw9KuHHq0mSEZgmQEKgMnuSWWDb3bU9KzuD7w2hU",
