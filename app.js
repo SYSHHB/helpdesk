@@ -166,6 +166,7 @@ function isAdmin(){return !!S.me&&roleOf()==="admin"}
 /* only these accounts may move an assigned complaint to someone else (config.js: CASE_MANAGERS) */
 function canReassign(){
  if(!S.me)return false;
+ if(roleOf()==="admin")return true;
  var L=(CFG.CASE_MANAGERS||["it.support@syayasan.edu.bn"]).map(function(x){return String(x).toLowerCase()});
  return [S.me.username,S.me.mail].some(function(x){return !!x&&L.indexOf(String(x).toLowerCase())>=0});
 }
@@ -963,7 +964,7 @@ function pgTicket(){
  else if(staff&&needsConfirm(t)){var ago2=Math.floor((Date.now()-t.resolvedAt)/DAY);
   fu='<div class="note mt" style="margin-top:14px"><b>Not confirmed yet.</b> Resolved '+ago2+(ago2===1?' day':' days')+' ago. The requester was asked if the problem is 100% fixed. Tap Complete if they confirmed it another way.</div>'}
  if(viewOnly(t))fu+='<div class="note mt" style="margin-top:14px"><b>'+T("View only.")+'</b> '+T("This complaint is assigned to")+' '+esc(t.assignedName||t.assignedTo)+'.</div>';
- var composer=viewOnly(t)&&!mineT?'':composerHTML(t,reopen);
+ var composer=viewOnly(t)&&!mineT?(isStaff()?staffNoteHTML(t):''):composerHTML(t,reopen);
  var main='<div class="tmain"><div class="panel"><div class="thead"><span class="tid">'+esc(t.id)+'</span><h1 translate="no">'+esc(t.title)+'</h1><div class="meta-line">'+pill(t.status)+prio(t.priority)+'</div></div>'+
   '<p class="tdesc" translate="no">'+esc(t.description)+'</p>'+imgsHTML(t.images)+'</div>'+fu+'<div class="panel mt">'+meta+'</div>'+
   '<div class="panel mt act">'+composer+activityHTML(t)+'</div></div>';
@@ -1174,6 +1175,19 @@ var F={
   S.att.new=[];S.newPrio=null;toast("Your complaint number is "+id+". Keep it to follow up. Technicians have been notified.",{kind:"",ms:10000});
   clearKeep();openTicket(id);
  })},
+ staffnote:function(f){var v=fd(f);return withBusy(async function(){
+  var t=curTicket();if(!t||!isStaff()||!t.assignedTo||t.assignedTo===S.me.username)return;
+  var text=(v.text||"").trim();if(!text)return;
+  var me=S.me,snip=text.length>80?text.slice(0,80)+"…":text;
+  await saveTicketBatch(t.id,{updatedAt:Date.now()},[{type:"comment",text:text,by:me.username,byName:me.name,role:me.role,ts:Date.now(),internal:true,forTech:t.assignedTo,images:[]}]);
+  var ta=$("#c-text");if(ta)ta.value="";
+  toast(T("Note sent to")+" "+(t.assignedName||t.assignedTo)+".");
+  (async function(){
+   await notify(t.assignedTo,me.name+" added an internal note on "+t.id+": "+snip,t.id,"note");
+   noteMail(t,me,text);
+  })().catch(function(e){console.warn(e)});
+  log("comment.internal",t.id,"Note to "+(t.assignedName||t.assignedTo)+": "+snip);
+ })},
  comment:function(f){var v=fd(f),cl=!!v.closeonsend&&isStaff();var pr=withBusy(async function(){
   var t=curTicket();if(!t||blocked(t))return;var text=v.text.trim(),imgs=S.att.comment.map(function(x){return {k:x.k,id:x.id,n:x.n}});if(S.upBusy){toast("Wait for the photos to finish uploading.",{kind:"warn"});return}if(!text&&!imgs.length)return;
   var internal=!!v.internal&&isStaff();
@@ -1186,7 +1200,13 @@ var F={
   if(!internal&&isStaff()&&t.createdBy!==me.username&&text)mailSafe("comment",t,{by:me.name,msg:text});
   if(!isStaff()&&(text||imgs.length))mailStaff("staffreply",t,{by:me.name,msg:text||"(photo)"});
   (async function(){
-   if(internal){if(t.assignedTo&&t.assignedTo!==me.username)await notify(t.assignedTo,me.name+" added an internal note on "+t.id+": "+snip,t.id,"note")}
+   if(internal){
+    if(t.assignedTo&&t.assignedTo!==me.username)await notify(t.assignedTo,me.name+" added an internal note on "+t.id+": "+snip,t.id,"note");
+    else if(t.assignedTo===me.username){
+     var lastN=(S.comments||[]).filter(function(c){return c.forTech&&c.by!==me.username}).slice(-1)[0];
+     if(lastN)await notify(lastN.by,me.name+" added an internal note on "+t.id+": "+snip,t.id,"note")
+    }
+   }
    else if(isStaff()){
     if(t.createdBy!==me.username)await notify(t.createdBy,me.name+" commented on "+t.id+": "+snip,t.id,"comment");
     if(t.assignedTo&&t.assignedTo!==me.username)await notify(t.assignedTo,me.name+" commented on "+t.id+": "+snip,t.id,"comment");
@@ -1375,6 +1395,21 @@ function testBtn(m){
  if(r&&r.s==="ok")h+=' <span class="small" style="color:var(--ok,#1d8a3a)">'+T("Microsoft accepted it at")+" "+esc(r.t)+". "+T("Ask them to check Inbox and Junk.")+'</span>';
  if(r&&r.s==="bad")h+=' <span class="small" style="color:var(--bad,#be3b2a)">'+T("Failed")+": "+esc(r.e)+'</span>';
  return h;
+}
+/* e-mail the assigned technician a private note from another staff member */
+function noteMail(t,from,text){
+ try{
+  if(MAILMODE==="off")return;
+  var to=String(t.assignedMail||t.assignedTo||"").toLowerCase();
+  if(!ID_EMAIL.test(to)||isPausedMail(to,pausedMap()))return;
+  var link=pageUrl()+"#t="+encodeURIComponent(fmtIds(t.id));
+  var html='<div style="font-family:Segoe UI,Arial,sans-serif;max-width:580px;margin:0 auto;color:#13241A"><div style="background:#1D8A3A;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0;font-weight:700">Note from '+esc(from.name)+'</div>'+
+   '<div style="border:1px solid #D6DBC9;border-top:0;padding:20px;border-radius:0 0 10px 10px"><p style="margin:0 0 8px"><b>'+esc(fmtIds(t.id))+'</b> \u00b7 '+esc(t.title||"")+'</p>'+
+   '<div style="border-left:4px solid #A89464;background:#F0F4EC;padding:10px 14px;white-space:pre-wrap">'+esc(text)+'</div>'+
+   '<p style="margin:18px 0"><a href="'+esc(link)+'" style="display:inline-block;background:#1D8A3A;color:#fff;text-decoration:none;padding:12px 18px;border-radius:8px;font-weight:700">Open the complaint</a></p>'+
+   '<p style="margin:0;color:#55665A;font-size:12px">Internal note: the requester cannot see it. | Nota dalaman: pengadu tidak dapat melihatnya.</p></div></div>';
+  sendMail(to,"["+fmtIds(t.id)+"] Note from "+from.name,html).catch(function(e){console.warn(e)});
+ }catch(e){console.warn(e)}
 }
 async function testTo(list){
  if(MAILMODE==="off"){toast(T("Email notifications are OFF. In config.js set EMAIL_MODE to \"graph\"."),{kind:"bad"});return}
@@ -2022,7 +2057,7 @@ var MS={
 "Please update your cases":"Sila kemas kini aduan anda","You have # case that is not completed yet. Update the status or add a comment.":"Anda mempunyai # aduan yang belum selesai. Kemas kini status atau tambah komen.","You have # cases that are not completed yet. Update the status or add a comment.":"Anda mempunyai # aduan yang belum selesai. Kemas kini status atau tambah komen.","Last update":"Kemas kini terakhir","Update it now":"Kemas kini sekarang","Show my cases":"Tunjukkan aduan saya","Later":"Kemudian",
 "Hello":"Helo","Here is your report of the cases assigned to you.":"Ini laporan aduan yang ditugaskan kepada anda.","This month":"Bulan ini","Last month":"Bulan lepas","This year":"Tahun ini","case handled":"aduan dikendalikan","cases handled":"aduan dikendalikan","Completed":"Selesai","Pending":"Belum selesai","No cases":"Tiada aduan","Pending now, all months:":"Belum selesai sekarang, semua bulan:","Close":"Tutup",
 "Here is the team report: cases handled by each technician.":"Ini laporan pasukan: aduan yang dikendalikan oleh setiap juruteknik.","All technicians":"Semua juruteknik","Pending now":"Belum selesai sekarang","Not assigned to anyone yet:":"Belum ditugaskan kepada sesiapa:","Months:":"Bulan:",
-"Contact details are hidden. This complaint is assigned to another technician.":"Butiran perhubungan disembunyikan. Aduan ini ditugaskan kepada juruteknik lain.","Change the role of":"Tukar peranan","Create this account with the role":"Cipta akaun ini dengan peranan","This is the last administrator. Make someone else an administrator first.":"Ini pentadbir terakhir. Jadikan orang lain pentadbir dahulu.","Disable this account? The person will not be able to sign in.":"Lumpuhkan akaun ini? Orang itu tidak dapat log masuk.","Send test":"Hantar ujian","Send a test to everyone ticked":"Hantar ujian kepada semua yang ditanda","Microsoft accepted it at":"Microsoft menerimanya pada","Ask them to check Inbox and Junk.":"Minta mereka semak Peti Masuk dan Sel Sampah.","Failed":"Gagal","Tick at least one person.":"Tanda sekurang-kurangnya seorang.","Send a test email to":"Hantar e-mel ujian kepada","Stop sending alerts to":"Hentikan penghantaran amaran kepada",
+"Contact details are hidden. This complaint is assigned to another technician.":"Butiran perhubungan disembunyikan. Aduan ini ditugaskan kepada juruteknik lain.","Change the role of":"Tukar peranan","Create this account with the role":"Cipta akaun ini dengan peranan","This is the last administrator. Make someone else an administrator first.":"Ini pentadbir terakhir. Jadikan orang lain pentadbir dahulu.","Disable this account? The person will not be able to sign in.":"Lumpuhkan akaun ini? Orang itu tidak dapat log masuk.","Send test":"Hantar ujian","Send a test to everyone ticked":"Hantar ujian kepada semua yang ditanda","Microsoft accepted it at":"Microsoft menerimanya pada","Ask them to check Inbox and Junk.":"Minta mereka semak Peti Masuk dan Sel Sampah.","Failed":"Gagal","Tick at least one person.":"Tanda sekurang-kurangnya seorang.","Send a test email to":"Hantar e-mel ujian kepada","Note to the technician":"Nota kepada juruteknik","Only staff can see it. The requester cannot.":"Hanya kakitangan boleh melihatnya. Pengadu tidak boleh.","Write what the technician should do or know…":"Tulis apa yang juruteknik perlu buat atau tahu…","Send note to":"Hantar nota kepada","Note sent to":"Nota dihantar kepada","Stop sending alerts to":"Hentikan penghantaran amaran kepada",
 "Their role goes back to User.":"Peranan mereka kembali menjadi Pengguna.",
 "Welcome":"Selamat datang","Sign in to continue":"Log masuk untuk meneruskan","Report a problem":"Laporkan masalah","Track progress":"Jejak kemajuan","Get updates":"Dapatkan kemas kini","Secure sign-in with your school Microsoft account":"Log masuk selamat dengan akaun Microsoft sekolah anda",
 "Security checks":"Semakan keselamatan","Create the fingerprint":"Cipta cap jari","Stay signed in":"Kekal log masuk","Signed out (inactive)":"Dilog keluar (tidak aktif)",
@@ -2662,9 +2697,21 @@ async function afterLogin(acct){
   var myMail=email;
   try{var meR=await gf("/me?$select=mail,userPrincipalName");if(meR.ok){var mj=await meR.json();myMail=String(mj.mail||mj.userPrincipalName||email).toLowerCase()}}catch(e){console.warn(e)}
   await seedAndEnsure(email,name);
-  var snap=await S.db.doc("accounts/"+email).get();
+  var snap=await S.db.doc("accounts/"+email).get(),accId=email;
+  /* the administrator may have added this person under their other address (mail alias), so look for that too */
+  if(!snap.exists&&myMail&&myMail!==email){
+   var s2=await S.db.doc("accounts/"+myMail).get();
+   if(s2.exists){snap=s2;accId=myMail}
+   else{
+    try{var allA=await S.db.collection("accounts").get();
+     var hit=allA.docs.filter(function(d){var x=d.data();return String(x.mail||"").toLowerCase()===email||String(x.mail||"").toLowerCase()===myMail})[0];
+     if(hit){snap=hit;accId=hit.id}
+    }catch(e){console.warn(e)}
+   }
+  }
   if(!snap.exists){S.pending={email:email,name:name,mail:myMail};S.loading=false;render();return}
   var a=snap.data();
+  if(accId!==email)email=accId;
   if(a.mail!==myMail){a.mail=myMail;try{await S.db.doc("accounts/"+email).update({mail:myMail})}catch(e){console.warn(e)}}
   if(a.active!==false&&(!a.confirmedAt||!a.phone||!a.dept)){S.pending={email:email,name:a.name||name,mail:myMail,dept:a.dept||"",phone:a.phone||"",existing:true};S.loading=false;render();return}
   if(a.active===false){logAs(email,"auth.failed",email,"Tried to sign in, but the account is disabled ("+devLabel()+")");fatal("This account is disabled. Ask an administrator to enable it.","Account disabled");return}
@@ -3106,11 +3153,18 @@ function activityHTML(t){
   var logo=admins.indexOf(String(c.by||"").toLowerCase())>=0;
   var av=logo?'<span class="av av-logo"><img src="'+LOGO+'" alt=""></span>':'<span class="av" style="background:'+avColor(c.byName)+'" aria-hidden="true">'+esc(initials(c.byName))+'</span>';
   var head='<div class="ah"><b translate="no">'+esc(c.byName||"")+'</b><time translate="no" title="'+esc(fmtG(c.ts)+", "+tF.format(new Date(c.ts)))+'">'+relTime(c.ts)+'</time>'+
-   (c.internal?'<span class="tag int">Internal note</span>':'')+(c.via==="email"?'<span class="tag">By email</span>':'')+'</div>';
+   (c.internal?'<span class="tag int">'+(c.forTech?"Note to technician":"Internal note")+'</span>':'')+(c.via==="email"?'<span class="tag">By email</span>':'')+'</div>';
   if(c.type==="event")return '<li class="ai ev2">'+av+'<div>'+head+'<p class="ev-s" translate="no">'+evSentence(c)+'</p></div></li>';
   return '<li class="ai cm2'+(c.internal?" int":"")+'">'+av+'<div>'+head+'<p class="ct" translate="no">'+esc(c.text)+'</p>'+imgsHTML(c.images)+'</div></li>';
  }).join("");
  return tabs+(items?'<ol class="alist">'+items+'</ol>':'<p class="muted" style="padding:16px 14px">'+(tab==="history"?"No history yet.":tab==="comments"?"No comments yet.":"No activity yet.")+'</p>');
+}
+/* supervisors and other staff cannot work on a complaint assigned to someone else, but they can leave a private note for that technician */
+function staffNoteHTML(t){
+ var nm=esc(t.assignedName||t.assignedTo);
+ return '<form class="composer" data-form="staffnote"><div class="small muted" style="margin-bottom:6px"><b>'+T("Note to the technician")+'</b> \u00b7 '+T("Only staff can see it. The requester cannot.")+'</div>'+
+  '<textarea id="c-text" name="text" rows="2" data-keep placeholder="'+esc(T("Write what the technician should do or know…"))+'"></textarea>'+
+  '<div class="crow"><button class="btn primary" style="margin-left:auto"'+(S.busy?" disabled":"")+'>'+T("Send note to")+' '+nm+'</button></div></form>';
 }
 function composerHTML(t,reopen){
  var staff=isStaff()&&!viewOnly(t),L=S.att.comment||[];
