@@ -976,6 +976,7 @@ function pgTicket(){
   
   '<label class="fld"><span>Assigned to</span><select id="u-asg" data-keep'+(t.assignedTo&&!canReassign()?" disabled":"")+'><option value="">Unassigned</option>'+techs().map(function(a){return '<option value="'+esc(a.username)+'"'+(t.assignedTo===a.username?" selected":"")+'>'+esc(a.name)+'</option>'}).join("")+'</select>'+
   (t.assignedTo&&!canReassign()?'<span class="hint">'+T("Only IT Support can change the assigned technician.")+'</span>':isSup()?'':'<button type="button" class="link small" style="align-self:flex-start" data-act="assignme">Assign to me</button>')+'</label>'+
+  '<label class="fld"><span>'+T("Internal note to the technician")+' <small>('+T("optional")+')</small></span><textarea id="u-tnote" rows="2" data-keep maxlength="600" placeholder="'+esc(T("A short note for the technician. Only staff can see it."))+'"></textarea></label>'+
   '<label class="fld"><span>Expected Completion</span><input type="date" id="u-due" value="'+esc(t.due||"")+'" data-keep><span class="hint" id="u-due-h">'+(t.due&&hOK?"Hijri: "+esc(fmtH(fromYmd(t.due).getTime())):"")+'</span></label>'+
   '<label class="fld"><span>Message to the requester <small>(optional)</small></span><textarea id="u-msg" rows="3" data-keep placeholder="What was done, or what happens next."></textarea></label>'+
   '<button class="btn primary"'+(S.busy?" disabled":"")+'>Save update</button></form></aside>';
@@ -1218,8 +1219,9 @@ var F={
  update:function(){return withBusy(async function(){
   var t=curTicket();if(!t||!isStaff())return;
   if(viewOnly(t)){toast(T("View only. This complaint is assigned to another technician."),{kind:"warn"});return}
-  var status=$("#u-status").value,pri=$("#u-prio").value,prog=(curTicket()&&curTicket().progress)||0,asg=$("#u-asg").value,due=$("#u-due").value||null,msg=$("#u-msg").value.trim();
+  var status=$("#u-status").value,pri=$("#u-prio").value,prog=(curTicket()&&curTicket().progress)||0,asg=$("#u-asg").value,due=$("#u-due").value||null,msg=$("#u-msg").value.trim(),tnote=(($("#u-tnote")||{}).value||"").trim();
   if(t.assignedTo&&!canReassign())asg=t.assignedTo;
+  if(tnote&&!asg){toast(T("Choose the technician first, then write the note."),{kind:"warn"});return}
   var patch={},ev=[],sum=[],now=Date.now(),au=[];
   if(status!==t.status){patch.status=status;ev.push("Status changed from "+stLbl(t.status)+" to "+stLbl(status));sum.push("status is now "+stLbl(status));au.push(["ticket.status",stLbl(t.status)+" to "+stLbl(status)]);
    if(status==="resolved"){patch.resolvedAt=now;prog=100}else if(status==="closed"){if(!t.resolvedAt)patch.resolvedAt=now;prog=100}else patch.resolvedAt=null}
@@ -1228,12 +1230,14 @@ var F={
    ev.push(a?"Assigned to "+a.name:"Assignment removed");sum.push(a?"assigned to "+a.name:"unassigned");au.push(["ticket.assign",a?a.name:"Unassigned"])}
   if(due!==(t.due||null)){patch.due=due;ev.push(due?"Expected Completion set to "+fmtG(fromYmd(due).getTime())+(hOK?" ("+fmtH(fromYmd(due).getTime())+")":""):"Expected Completion cleared");sum.push(due?"expected completion "+fmtG(fromYmd(due).getTime()):"no expected completion");au.push(["ticket.due",due||"cleared"])}
   if(pri&&pri!==(t.priority||"medium")){patch.priority=pri;ev.push("Priority changed from "+prLbl(t.priority||"medium")+" to "+prLbl(pri));sum.push("priority is now "+prLbl(pri));au.push(["ticket.priority",prLbl(t.priority||"medium")+" to "+prLbl(pri)])}
-  if(!Object.keys(patch).length&&!msg){toast("Nothing to update yet.",{kind:"warn"});return}
+  if(!Object.keys(patch).length&&!msg&&!tnote){toast("Nothing to update yet.",{kind:"warn"});return}
   if(!t.attendedAt&&!isSup()){patch.attendedAt=now;patch.attendedBy=S.me.username;patch.attendedByName=S.me.name}
   patch.updatedAt=now;Object.assign(patch,lastActPatch("update",msg||sum.join(", "),false));
   /* ONE save to OneDrive for the complaint and all its history lines (was one slow save for each) */
   var cms=ev.map(function(e,i){return {type:"event",text:e,by:S.me.username,byName:S.me.name,role:S.me.role,ts:now+i}});
   if(msg)cms.push({type:"comment",text:msg,by:S.me.username,byName:S.me.name,role:S.me.role,ts:now+ev.length+1,internal:false});
+  var asgUser=("assignedTo" in patch)?patch.assignedTo:t.assignedTo;
+  if(tnote)cms.push({type:"comment",text:tnote,by:S.me.username,byName:S.me.name,role:S.me.role,ts:now+ev.length+2,internal:true,forTech:asgUser,images:[]});
   await saveTicketBatch(t.id,patch,cms);
   /* the person sees it done straight away; notifications, audit log and emails continue in the background */
   document.querySelectorAll("#updpanel [data-keep]").forEach(function(el){el.removeAttribute("data-keep")});
@@ -1253,12 +1257,14 @@ var F={
   var bgN=(async function(){
    if(t.createdBy!==me.username)await notify(t.createdBy,text,t.id,"update");
    if(patch.assignedTo&&patch.assignedTo!==me.username)await notify(patch.assignedTo,"You were assigned "+t.id+": "+t.title,t.id,"assign");
+   if(tnote&&asgUser&&asgUser!==me.username){await notify(asgUser,me.name+" added an internal note on "+t.id+": "+(tnote.length>80?tnote.slice(0,80)+"…":tnote),t.id,"note");noteMail(merged,me,tnote)}
    if(escalated)await notify("staff",t.id+" escalated to "+prLbl(patch.priority)+" by "+me.name+": "+t.title,t.id,"new");
    else await notify("staff",text,t.id,"update");
   })();
   var bgL=(async function(){
    for(var j=0;j<au.length;j++)await log(au[j][0],t.id,au[j][1]);
    if(msg)await log("update.message",t.id,msg.length>120?msg.slice(0,120)+"…":msg);
+   if(tnote)await log("comment.internal",t.id,"Note to "+(merged.assignedName||asgUser)+": "+(tnote.length>120?tnote.slice(0,120)+"…":tnote));
   })();
   bgN.catch(function(e){console.warn(e)});bgL.catch(function(e){console.warn(e)});
  })},
@@ -2057,7 +2063,7 @@ var MS={
 "Please update your cases":"Sila kemas kini aduan anda","You have # case that is not completed yet. Update the status or add a comment.":"Anda mempunyai # aduan yang belum selesai. Kemas kini status atau tambah komen.","You have # cases that are not completed yet. Update the status or add a comment.":"Anda mempunyai # aduan yang belum selesai. Kemas kini status atau tambah komen.","Last update":"Kemas kini terakhir","Update it now":"Kemas kini sekarang","Show my cases":"Tunjukkan aduan saya","Later":"Kemudian",
 "Hello":"Helo","Here is your report of the cases assigned to you.":"Ini laporan aduan yang ditugaskan kepada anda.","This month":"Bulan ini","Last month":"Bulan lepas","This year":"Tahun ini","case handled":"aduan dikendalikan","cases handled":"aduan dikendalikan","Completed":"Selesai","Pending":"Belum selesai","No cases":"Tiada aduan","Pending now, all months:":"Belum selesai sekarang, semua bulan:","Close":"Tutup",
 "Here is the team report: cases handled by each technician.":"Ini laporan pasukan: aduan yang dikendalikan oleh setiap juruteknik.","All technicians":"Semua juruteknik","Pending now":"Belum selesai sekarang","Not assigned to anyone yet:":"Belum ditugaskan kepada sesiapa:","Months:":"Bulan:",
-"Contact details are hidden. This complaint is assigned to another technician.":"Butiran perhubungan disembunyikan. Aduan ini ditugaskan kepada juruteknik lain.","Change the role of":"Tukar peranan","Create this account with the role":"Cipta akaun ini dengan peranan","This is the last administrator. Make someone else an administrator first.":"Ini pentadbir terakhir. Jadikan orang lain pentadbir dahulu.","Disable this account? The person will not be able to sign in.":"Lumpuhkan akaun ini? Orang itu tidak dapat log masuk.","Send test":"Hantar ujian","Send a test to everyone ticked":"Hantar ujian kepada semua yang ditanda","Microsoft accepted it at":"Microsoft menerimanya pada","Ask them to check Inbox and Junk.":"Minta mereka semak Peti Masuk dan Sel Sampah.","Failed":"Gagal","Tick at least one person.":"Tanda sekurang-kurangnya seorang.","Send a test email to":"Hantar e-mel ujian kepada","Note to the technician":"Nota kepada juruteknik","Only staff can see it. The requester cannot.":"Hanya kakitangan boleh melihatnya. Pengadu tidak boleh.","Write what the technician should do or know…":"Tulis apa yang juruteknik perlu buat atau tahu…","Send note to":"Hantar nota kepada","Note sent to":"Nota dihantar kepada","Stop sending alerts to":"Hentikan penghantaran amaran kepada",
+"Contact details are hidden. This complaint is assigned to another technician.":"Butiran perhubungan disembunyikan. Aduan ini ditugaskan kepada juruteknik lain.","Change the role of":"Tukar peranan","Create this account with the role":"Cipta akaun ini dengan peranan","This is the last administrator. Make someone else an administrator first.":"Ini pentadbir terakhir. Jadikan orang lain pentadbir dahulu.","Disable this account? The person will not be able to sign in.":"Lumpuhkan akaun ini? Orang itu tidak dapat log masuk.","Send test":"Hantar ujian","Send a test to everyone ticked":"Hantar ujian kepada semua yang ditanda","Microsoft accepted it at":"Microsoft menerimanya pada","Ask them to check Inbox and Junk.":"Minta mereka semak Peti Masuk dan Sel Sampah.","Failed":"Gagal","Tick at least one person.":"Tanda sekurang-kurangnya seorang.","Send a test email to":"Hantar e-mel ujian kepada","Note to the technician":"Nota kepada juruteknik","Only staff can see it. The requester cannot.":"Hanya kakitangan boleh melihatnya. Pengadu tidak boleh.","Write what the technician should do or know…":"Tulis apa yang juruteknik perlu buat atau tahu…","Send note to":"Hantar nota kepada","Note sent to":"Nota dihantar kepada","Internal note to the technician":"Nota dalaman kepada juruteknik","optional":"pilihan","A short note for the technician. Only staff can see it.":"Nota ringkas untuk juruteknik. Hanya kakitangan boleh melihatnya.","Choose the technician first, then write the note.":"Pilih juruteknik dahulu, kemudian tulis nota.","Stop sending alerts to":"Hentikan penghantaran amaran kepada",
 "Their role goes back to User.":"Peranan mereka kembali menjadi Pengguna.",
 "Welcome":"Selamat datang","Sign in to continue":"Log masuk untuk meneruskan","Report a problem":"Laporkan masalah","Track progress":"Jejak kemajuan","Get updates":"Dapatkan kemas kini","Secure sign-in with your school Microsoft account":"Log masuk selamat dengan akaun Microsoft sekolah anda",
 "Security checks":"Semakan keselamatan","Create the fingerprint":"Cipta cap jari","Stay signed in":"Kekal log masuk","Signed out (inactive)":"Dilog keluar (tidak aktif)",
