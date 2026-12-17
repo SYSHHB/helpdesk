@@ -1365,9 +1365,30 @@ function alertPanel(){
  return '<section class="panel" style="margin-bottom:14px"><h2>'+T("Who gets email alerts")+'</h2>'+
   '<p class="muted small" style="margin:6px 0 10px">'+T("Tick who is emailed about new complaints, replies, updates and pending reminders. The assigned technician and cover technicians are always included.")+'</p>'+
   '<p class="small" style="margin-bottom:8px"><b>'+(S.alerts?T("Using your chosen list."):T("Not set yet: all staff get the alerts."))+'</b></p>'+
-  order.map(function(m){return '<label class="chk" style="margin-bottom:6px"><input type="checkbox" class="al-who" id="al-'+esc(m)+'" value="'+esc(m)+'" data-keep'+(chosen.indexOf(m)>=0?" checked":"")+'><span><b translate="no">'+esc(people[m])+'</b><br><span class="muted small" translate="no">'+esc(m)+'</span></span></label>'}).join("")+
+  order.map(function(m){return '<label class="chk" style="margin-bottom:6px"><input type="checkbox" class="al-who" id="al-'+esc(m)+'" value="'+esc(m)+'" data-keep'+(chosen.indexOf(m)>=0?" checked":"")+'><span><b translate="no">'+esc(people[m])+'</b><br><span class="muted small" translate="no">'+esc(m)+'</span><br>'+testBtn(m)+'</span></label>'}).join("")+
   '<label class="fld" style="margin:8px 0"><span>'+T("Other school emails")+'</span><input id="al-extra" data-keep translate="no" autocapitalize="none" placeholder="name@'+esc(CFG.ALLOWED_DOMAIN||"")+'" value="'+esc(extra.join(", "))+'"><small class="muted">'+T("Separate more than one with a comma.")+'</small></label>'+
-  '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-act="alertsave">'+T("Save list")+'</button>'+(S.alerts?'<button type="button" class="btn" data-act="alertreset">'+T("Send to all staff again")+'</button>':'')+'</div></section>';
+  '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-act="alertsave">'+T("Save list")+'</button>'+(S.alerts?'<button type="button" class="btn" data-act="alertreset">'+T("Send to all staff again")+'</button>':'')+'<button type="button" class="btn" data-act="alerttestall">'+T("Send a test to everyone ticked")+'</button></div></section>';
+}
+/* test button and result for one person in the alert list */
+function testBtn(m){
+ var r=(S.alertTest||{})[m],h='<button type="button" class="btn sm" data-act="alerttest" data-m="'+esc(m)+'"'+(r&&r.s==="wait"?" disabled":"")+'>'+T(r&&r.s==="wait"?"Sending\u2026":"Send test")+'</button>';
+ if(r&&r.s==="ok")h+=' <span class="small" style="color:var(--ok,#1d8a3a)">'+T("Microsoft accepted it at")+" "+esc(r.t)+". "+T("Ask them to check Inbox and Junk.")+'</span>';
+ if(r&&r.s==="bad")h+=' <span class="small" style="color:var(--bad,#be3b2a)">'+T("Failed")+": "+esc(r.e)+'</span>';
+ return h;
+}
+async function testTo(list){
+ if(MAILMODE==="off"){toast(T("Email notifications are OFF. In config.js set EMAIL_MODE to \"graph\"."),{kind:"bad"});return}
+ S.alertTest=S.alertTest||{};
+ var t={id:"IT-"+ticketYear(Date.now())+"-TEST",title:"Test email",category:"Other",priority:"medium",location:"",description:"This is a test of the helpdesk alert emails. If you can read this, you will receive complaint alerts. Please tell IT if it arrived in Junk.",status:"open",assignedName:"",createdAt:Date.now(),createdBy:S.me.username};
+ t.createdByMail=S.me.mail||S.me.username;
+ var m=buildMail("new",t,{by:S.me.name});
+ list.forEach(function(x){S.alertTest[x]={s:"wait"}});renderContent();
+ for(var i=0;i<list.length;i++){
+  var x=list[i];
+  try{await sendMail(x,"[TEST] "+m.subject,m.html);S.alertTest[x]={s:"ok",t:new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})};log("email.test",x,"Test alert email sent")}
+  catch(e){S.alertTest[x]={s:"bad",e:String((e&&e.message)||e).slice(0,160)}}
+  renderContent();
+ }
 }
 function saveAlerts(list){
  return withBusy(async function(){
@@ -1416,6 +1437,15 @@ var A={
   extra.forEach(function(x){if(list.indexOf(x)<0)list.push(x)});
   if(!list.length){toast(T("Choose at least one email."),{kind:"warn"});return}
   return saveAlerts(list);
+ },
+ alerttest:function(el){if(isAdmin()&&el.dataset.m)return testTo([el.dataset.m])},
+ alerttestall:function(){
+  if(!isAdmin())return;
+  var l=[].slice.call(document.querySelectorAll(".al-who")).filter(function(i){return i.checked}).map(function(i){return i.value});
+  var ex=(($("#al-extra")||{}).value||"").split(/[,;\s]+/).map(function(x){return x.trim().toLowerCase()}).filter(function(x){return ID_EMAIL.test(x)});
+  ex.forEach(function(x){if(l.indexOf(x)<0)l.push(x)});
+  if(!l.length){toast(T("Tick at least one person."),{kind:"warn"});return}
+  if(window.confirm(T("Send a test email to")+" "+l.length+"?\n\n"+l.join("\n")))return testTo(l);
  },
  alertreset:function(){if(isAdmin()&&window.confirm(T("Send to all staff again")+"?"))return saveAlerts([])},
  assignme:function(){
@@ -1992,7 +2022,7 @@ var MS={
 "Please update your cases":"Sila kemas kini aduan anda","You have # case that is not completed yet. Update the status or add a comment.":"Anda mempunyai # aduan yang belum selesai. Kemas kini status atau tambah komen.","You have # cases that are not completed yet. Update the status or add a comment.":"Anda mempunyai # aduan yang belum selesai. Kemas kini status atau tambah komen.","Last update":"Kemas kini terakhir","Update it now":"Kemas kini sekarang","Show my cases":"Tunjukkan aduan saya","Later":"Kemudian",
 "Hello":"Helo","Here is your report of the cases assigned to you.":"Ini laporan aduan yang ditugaskan kepada anda.","This month":"Bulan ini","Last month":"Bulan lepas","This year":"Tahun ini","case handled":"aduan dikendalikan","cases handled":"aduan dikendalikan","Completed":"Selesai","Pending":"Belum selesai","No cases":"Tiada aduan","Pending now, all months:":"Belum selesai sekarang, semua bulan:","Close":"Tutup",
 "Here is the team report: cases handled by each technician.":"Ini laporan pasukan: aduan yang dikendalikan oleh setiap juruteknik.","All technicians":"Semua juruteknik","Pending now":"Belum selesai sekarang","Not assigned to anyone yet:":"Belum ditugaskan kepada sesiapa:","Months:":"Bulan:",
-"Contact details are hidden. This complaint is assigned to another technician.":"Butiran perhubungan disembunyikan. Aduan ini ditugaskan kepada juruteknik lain.","Change the role of":"Tukar peranan","Create this account with the role":"Cipta akaun ini dengan peranan","This is the last administrator. Make someone else an administrator first.":"Ini pentadbir terakhir. Jadikan orang lain pentadbir dahulu.","Disable this account? The person will not be able to sign in.":"Lumpuhkan akaun ini? Orang itu tidak dapat log masuk.","Stop sending alerts to":"Hentikan penghantaran amaran kepada",
+"Contact details are hidden. This complaint is assigned to another technician.":"Butiran perhubungan disembunyikan. Aduan ini ditugaskan kepada juruteknik lain.","Change the role of":"Tukar peranan","Create this account with the role":"Cipta akaun ini dengan peranan","This is the last administrator. Make someone else an administrator first.":"Ini pentadbir terakhir. Jadikan orang lain pentadbir dahulu.","Disable this account? The person will not be able to sign in.":"Lumpuhkan akaun ini? Orang itu tidak dapat log masuk.","Send test":"Hantar ujian","Send a test to everyone ticked":"Hantar ujian kepada semua yang ditanda","Microsoft accepted it at":"Microsoft menerimanya pada","Ask them to check Inbox and Junk.":"Minta mereka semak Peti Masuk dan Sel Sampah.","Failed":"Gagal","Tick at least one person.":"Tanda sekurang-kurangnya seorang.","Send a test email to":"Hantar e-mel ujian kepada","Stop sending alerts to":"Hentikan penghantaran amaran kepada",
 "Their role goes back to User.":"Peranan mereka kembali menjadi Pengguna.",
 "Welcome":"Selamat datang","Sign in to continue":"Log masuk untuk meneruskan","Report a problem":"Laporkan masalah","Track progress":"Jejak kemajuan","Get updates":"Dapatkan kemas kini","Secure sign-in with your school Microsoft account":"Log masuk selamat dengan akaun Microsoft sekolah anda",
 "Security checks":"Semakan keselamatan","Create the fingerprint":"Cipta cap jari","Stay signed in":"Kekal log masuk","Signed out (inactive)":"Dilog keluar (tidak aktif)",
@@ -3158,6 +3188,7 @@ function auditSentence(a,who,T0){
   case "comment.internal":txt=n+" added an internal note on "+t;sub=q(d);break;
   case "comment.email":txt=n+" replied by email on "+t;sub=q(d);break;
   case "update.message":txt=n+" sent a message to the requester on "+t;sub=q(d);break;
+  case "email.test":txt=n+" sent a test email to <b translate=\"no\">"+esc(a.target||"")+"</b>";break;
   case "email.sent":txt="Email sent"+(t?" about "+t:"");sub=d?'<div class="ar-sub">To: '+esc(d.replace(/\s*\(.*$/,""))+'</div>':"";break;
   case "email.failed":txt="Email could not be sent"+(t?" for "+t:"");sub=q(d);break;
   case "email.ignored":txt="An email reply was ignored"+(t?" ("+t+")":"");sub=q(d);break;
