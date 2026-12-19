@@ -7,8 +7,8 @@
    - The new version takes over at once (skipWaiting), and the page shows a banner
      ("A new version is ready") from update.js so the person can reload.
    - To release an update: change the version number below and upload the changed files. */
-var CACHE = "syshhb-helpdesk-v34";
-var SHELL = ["./", "index.html", "app.css?v=5", "app.js?v=15", "config.js", "update.js", "manifest.json", "app-icon-192.png", "app-icon-512.png", "msal-browser.min.js"];
+var CACHE = "syshhb-helpdesk-v39";
+var SHELL = ["./", "index.html", "styles.js?v=4", "logo.js?v=1", "boot.js?v=1", "loader.js?v=1", "app.js?v=15", "config.js", "update.js", "syshhb-ui.js?v=1", "syshhb-ui.css?v=1", "manifest.json", "app-icon-192.png", "app-icon-512.png", "msal-browser.min.js"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {

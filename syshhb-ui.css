@@ -390,3 +390,45 @@ html:root:root:root body #gate .ml-crest{overflow:hidden !important;border-radiu
 html:root:root:root body #gate .ml-crest img{width:100% !important;height:100% !important;object-fit:contain !important;border-radius:50% !important;margin:0 !important;position:static !important;transform:none !important;border:0 !important}
 html:root:root:root body #gate.auth .ml-card.auth-card :is(.fld,.field,.row){margin-bottom:12px}
 }
+
+/* ---------- 20. HELPDESK / IPAD SHELL = SAME AS THE OTHER SITES ---------- */
+@media screen and (min-width:861px){
+html:root:root:root body nav.nav .brand,html:root:root:root body #wrap nav.nav .brand{display:flex !important;flex-direction:row !important;align-items:center !important;justify-content:flex-start !important;gap:10px !important;padding:4px 8px 12px !important;margin:0 !important;text-align:left}
+html:root:root:root body nav.nav .brand .mark,html:root:root:root body #wrap nav.nav .brand .mark{width:38px !important;height:38px !important;min-width:38px;margin:0 !important;border-radius:50% !important;background:#fff !important;border:1px solid var(--u-line) !important;box-shadow:none !important;overflow:hidden;position:static !important}
+html:root:root:root body nav.nav .brand .mark img{width:100% !important;height:100% !important;object-fit:contain;border-radius:50%;position:static !important;transform:none !important}
+html:root:root:root body nav.nav .brand .bt{display:flex !important;flex-direction:column;line-height:1.2;color:var(--u-ink) !important;font-weight:400}
+html:root:root:root body nav.nav .brand .bt b{font-size:14px;font-weight:700;color:var(--u-ink)}
+html:root:root:root body nav.nav .brand .bt small{font-size:12px;color:var(--u-muted);font-weight:400}
+html:root:root:root body #wrap{max-width:none !important;margin:0 !important;width:100% !important}
+html:root:root:root body #wrap nav.nav{border-radius:0 !important;margin:0 !important}
+html:root:root:root body header.top .pghd,html:root:root:root body header.pghd{display:flex !important;flex-direction:row !important;align-items:center !important;flex-wrap:nowrap !important;gap:10px !important;padding:10px 16px !important;margin:0 0 16px !important;width:auto !important}
+html:root:root:root body header.top{padding:0 !important}
+html:root:root:root body .pghd .ph-row,html:root:root:root body .pghd .ph-dates{display:contents !important}
+html:root:root:root body .pghd .ph-logo,html:root:root:root body .pghd .ph-h,html:root:root:root body .pghd .burger{display:none !important}
+html:root:root:root body .pghd .ph-title{order:1;flex:1 1 auto;min-width:0;margin:0 !important}
+html:root:root:root body .pghd .ph-sub{margin:0 !important;font-size:13px !important;color:var(--u-muted) !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root:root:root body .pghd .ph-card{order:2;display:flex !important;flex-direction:row !important;align-items:center;gap:8px;padding:0 12px !important;height:36px;min-height:0 !important;width:auto !important;flex:none !important;white-space:nowrap}
+html:root:root:root body .pghd .ph-card .ph-tx{display:flex !important;flex-direction:row !important;align-items:baseline;gap:6px}
+html:root:root:root body .pghd .ph-card .ph-tx *,html:root:root:root body .pghd .ph-card small,html:root:root:root body .pghd .ph-card b{display:inline !important;font-size:12.5px !important;line-height:1 !important;margin:0 !important}
+html:root:root:root body .pghd .ph-card b{font-weight:700 !important;color:var(--u-ink) !important}
+html:root:root:root body .pghd .ph-card small{color:var(--u-muted) !important}
+html:root:root:root body .pghd .ph-clock{order:3;display:flex !important;flex-direction:row !important;align-items:center;gap:6px;padding:0 12px !important;height:36px;min-height:0 !important;width:auto !important;flex:none !important;white-space:nowrap;font-size:13px !important;font-weight:700}
+html:root:root:root body .pghd .ph-clock span{font-size:13px !important;font-weight:700 !important}
+html:root:root:root body .pghd .ph-btns{order:4;display:flex !important;flex:none !important;align-items:center;gap:6px !important;margin:0 !important}
+html:root:root:root body .pghd .ph-btns .icon-btn,html:root:root:root body .pghd .ph-btns .lang-btn,html:root:root:root body .pghd .ph-btns .bellwrap>button{width:auto;min-width:36px;height:36px !important;padding:0 8px !important;font-size:13px !important}
+html:root:root:root body .pghd .ph-btns svg{width:18px !important;height:18px !important}
+html:root:root:root body .pghd .ph-btns .install,html:root:root:root body .pghd .ph-btns [data-a=install]{height:36px !important;font-size:13px !important;padding:0 10px !important}
+}
+@media screen and (min-width:861px){
+html:root:root:root body .pghd .ph-clock{position:static !important;inset:auto !important;transform:none !important;right:auto !important;top:auto !important;margin:0 !important;box-shadow:none !important}
+html:root:root:has(#wrap){background:var(--u-bg) !important;background-image:none !important}
+html body:has(#wrap),html body:has(#wrap) #app{padding:0 !important;margin:0 !important;max-width:none !important}
+html:root:root:root body .demo{margin:0 !important;border-radius:0 !important;max-width:none !important}
+html:root:root:root body #wrap .page{padding:16px 24px !important;max-width:none !important;margin:0 !important}
+html:root:root:root body #wrap{display:grid !important;grid-template-columns:240px minmax(0,1fr) !important;gap:0 !important}
+html:root:root:root body #wrap nav.nav{position:sticky !important;top:0 !important;height:100vh !important;width:auto !important;left:auto !important}
+}
+@media screen and (min-width:861px){
+html:root:root:root body #wrap.wrap{padding:0 !important}
+html:root:root:root body #wrap nav.nav{margin:0 !important}
+}

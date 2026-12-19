@@ -213,9 +213,29 @@
     tick();
   }
   setInterval(tick, 1000);
+
+  /* ---- Helpdesk and iPad Leasing: same sidebar brand and top bar as the other sites ---- */
+  function fixShell() {
+    var app = document.documentElement.getAttribute("data-app");
+    if (app !== "helpdesk" && app !== "ipad") return;
+    var br = document.querySelector("nav.nav .brand:not([data-bf])");
+    if (br) {
+      br.setAttribute("data-bf", "1");
+      var bt = br.querySelector(".bt");
+      if (!bt) { bt = document.createElement("span"); bt.className = "bt"; br.appendChild(bt); }
+      bt.innerHTML = "<b>SYSHHB IT</b><small>" + (app === "ipad" ? "iPad Leasing" : "Helpdesk") + "</small>";
+    }
+    var hd = document.querySelector(".pghd");
+    if (hd && app === "ipad" && !hd.querySelector(".ph-clock")) {
+      var c = document.createElement("div"); c.className = "ph-clock";
+      c.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span data-mlclock></span>';
+      hd.appendChild(c); tick();
+    }
+  }
   function enhance() {
     paintMeta();
     buildMl();
+    fixShell();
     var segs = document.querySelectorAll(".ml-panel");
     for (var i = 0; i < segs.length; i++) {
       var p = segs[i];
