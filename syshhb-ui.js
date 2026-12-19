@@ -232,6 +232,35 @@
       hd.appendChild(c); tick();
     }
   }
+
+  /* ---- One loading screen for every site (Portal, Helpdesk, iPad Leasing get the same one the others use) ---- */
+  (function () {
+    var app = document.documentElement.getAttribute("data-app");
+    var TITLES = { portal: "SYSHHB IT Portal", helpdesk: "SYSHHB IT Helpdesk", ipad: "SYSHHB IT iPad Leasing" };
+    if (!TITLES[app]) return;
+    var logo = "syshhb-crest.webp";
+    var sp = document.createElement("div");
+    sp.id = "uSplash"; sp.className = "u-splash"; sp.setAttribute("role", "status"); sp.setAttribute("aria-live", "polite");
+    sp.innerHTML = '<div class="sp-in"><div class="sp-logo"><img alt="" src="' + logo + '"></div><h1 class="sp-title">' + TITLES[app] + '</h1><p class="sp-org">Yayasan Sultan Haji Hassanal Bolkiah</p><div class="sp-meter" role="progressbar"><i></i></div><p class="sp-txt">0%</p><p class="sp-sub">' + (lang === "en" ? "Thank you for your patience." : "Terima kasih kerana bersabar.") + '</p></div>';
+    document.documentElement.appendChild(sp);
+    var bar = sp.querySelector(".sp-meter i"), txt = sp.querySelector(".sp-txt"), pct = 0, t0 = Date.now(), done = false;
+    function set(v) { pct = v; bar.style.width = v + "%"; txt.textContent = (lang === "en" ? "Loading… " : "Memuatkan… ") + Math.round(v) + "%"; }
+    set(0);
+    function ready() {
+      if (document.readyState !== "complete") return false;
+      if (app === "portal") return !!document.querySelector("main, .grid, .cards, #app *");
+      return !!document.querySelector(".auth, #wrap, nav.nav, .shell");
+    }
+    var iv = setInterval(function () {
+      if (done) return;
+      var el = Date.now() - t0;
+      if (pct < 92) set(Math.min(92, pct + (92 - pct) * 0.08 + 0.4));
+      if ((el > 900 && ready()) || el > 12000) {
+        done = true; clearInterval(iv); set(100);
+        setTimeout(function () { sp.classList.add("u-out"); setTimeout(function () { sp.remove(); }, 400); }, 180);
+      }
+    }, 120);
+  })();
   function enhance() {
     paintMeta();
     buildMl();
