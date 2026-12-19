@@ -941,9 +941,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
    Everything below overrides the styles above. To go back to the old look, delete this block. */
 (function () {
   /* colours for the light look (also used when the phone is set to light and the helpdesk theme is not forced dark) */
-  var LIGHT = "--g:#146c2e;--g2:#1d8a3b;--bright:#33ac4d;--yellow:#fdf03c;--gold:#a8925a;--tint:#ecf8ee;--side:#fbfcf4;--sel:#fffbd0;" +
-    "--bg:#fff;--surface:#fff;--surface2:#ecf8ee;--line:#e6e8eb;--text:#1b2a1f;--muted:#667085;--brand:#1d8a3b;--brand-ink:#fff;" +
-    "--gp:#146c2e;--gpi:#fff;--nav:#fbfcf4;--nav-text:#2d3b30;--nav-active:#fffbd0;--moon:#146c2e;--sun:#7C6A2E;";
+  var LIGHT = "--g:#14532d;--g2:#166534;--bright:#33ac4d;--yellow:#fdf03c;--gold:#a8925a;--tint:#ecf8ee;--side:#fbfcf4;--sel:#fffbd0;" +
+    "--bg:#f7f8f9;--surface:#fff;--surface2:#ecf8ee;--line:#e3e6ea;--text:#1d2433;--muted:#667085;--brand:#166534;--brand-ink:#fff;" +
+    "--gp:#166534;--gpi:#fff;--nav:#fbfcf4;--nav-text:#2d3b30;--nav-active:#fffbd0;--moon:#146c2e;--sun:#7C6A2E;";
   var DARK = "--g:#4CC864;--g2:#4CC864;--bright:#33ac4d;--yellow:#fdf03c;--gold:#C9B26B;--tint:#1A3324;--side:#0E1D14;--sel:#2b3a1c;" +
     "--gp:#4CC864;--gpi:#05200E;--nav:#0E1D14;--nav-active:#2b3a1c;";
   var css =
@@ -990,7 +990,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);b
 
     /* cards, buttons, tables */
     ".panel,.strip,.tlist,.cal,.au,.pc,.gdoc,.gtoc,.bellpanel,.aul2,.tr-card{border-radius:8px!important;border:1px solid var(--line)!important;box-shadow:none!important;background:var(--surface)}" +
-    ".btn{border-radius:8px;box-shadow:none;background:var(--surface);border:1px solid var(--line)}" +
+    ".btn{border-radius:8px;box-shadow:none;background:var(--surface);border:1px solid var(--line);padding:8px 14px}" +
+    ".btn.primary{font-weight:700}" +
+    ".btn.red,.btn.danger,.pc-acts .danger{color:#b42318;border-color:#f3c4bf}" +
     ".btn:hover{background:var(--tint)}" +
     ".btn.primary,.btn.primary:hover{background:var(--gp);border-color:var(--gp);color:var(--gpi);box-shadow:none;filter:none}" +
     ".btn.primary:hover{filter:brightness(1.12)}" +
