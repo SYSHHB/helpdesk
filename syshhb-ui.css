@@ -529,3 +529,17 @@ html:root:root:root body #wrap nav.nav>button.on .u-ic{opacity:1}
 }
 html:root:root:root #uSplash{display:grid !important}
 html:root:root:root #login:not(.loading) #splash{display:none !important}
+/* ---------- 25. mobile: bottom bar must never cover content or buttons ---------- */
+@media screen and (max-width:860px){
+html:root:root:root body nav.bnav,html:root:root:root body .tabs,html[data-app="helpdesk"] body nav.nav{z-index:24 !important}
+html[data-app="helpdesk"] body,html[data-app="ipad"] body{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px)) !important}
+html[data-app="helpdesk"] body .actbar{bottom:calc(98px + env(safe-area-inset-bottom,0px)) !important}
+html[data-app="helpdesk"] body .idlewarn{bottom:calc(104px + env(safe-area-inset-bottom,0px)) !important}
+html[data-app="helpdesk"] body .fab,html[data-app="helpdesk"] body #fabNew{bottom:calc(98px + env(safe-area-inset-bottom,0px)) !important}
+html[data-app="ipad"] body:has(#modal .bg) .tabs,html[data-app="ipad"] body:has(#modal .bg) nav.nav{visibility:hidden !important}
+html[data-app="ipad"] body #modal .bg{z-index:60 !important}
+html[data-app="ipad"] body #modal .box{max-height:86dvh !important;padding-bottom:calc(22px + env(safe-area-inset-bottom,0px)) !important}
+html:root:root:root body .tabs>button{min-height:52px !important}
+html[data-app="ipad"] body .tabs>button>span:first-child{filter:grayscale(1);opacity:.8;font-size:20px !important}
+html[data-app="ipad"] body .tabs>button.on>span:first-child{filter:none;opacity:1}
+}
