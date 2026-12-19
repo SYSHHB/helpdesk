@@ -129,8 +129,93 @@
     wrap.className = "u-ctl"; wrap.appendChild(b);
     host.insertBefore(wrap, host.firstChild);
   }
+
+  /* ---- Helpdesk and iPad Leasing: turn their sign-in page into the shared .ml-* sign-in ---- */
+  var GREET = { ms: ["Selamat pagi", "Selamat tengah hari", "Selamat petang", "Selamat malam"], en: ["Good morning", "Good afternoon", "Good evening", "Good night"] };
+  var MON = { ms: ["Januari","Februari","Mac","April","Mei","Jun","Julai","Ogos","September","Oktober","November","Disember"], en: ["January","February","March","April","May","June","July","August","September","October","November","December"] };
+  var HM = ["Muharram","Safar","Rabiulawal","Rabiulakhir","Jamadilawal","Jamadilakhir","Rejab","Syaaban","Ramadan","Syawal","Zulkaedah","Zulhijjah"];
+  function curLang(a) {
+    var on = a.querySelector('.langsw button.on');
+    if (on) return on.getAttribute("data-l") === "en" ? "en" : "ms";
+    var lb = a.querySelector('[data-a="lang"]');
+    if (lb) return /english/i.test(lb.textContent) ? "ms" : "en";
+    return lang;
+  }
+  function hijri(d) {
+    try {
+      var parts = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { day: "numeric", month: "numeric", year: "numeric" }).formatToParts(d);
+      var o = {}; parts.forEach(function (p) { o[p.type] = p.value; });
+      return { d: o.day, m: HM[(parseInt(o.month, 10) || 1) - 1], y: String(o.relatedYear || o.year).replace(/\D/g, "") };
+    } catch (e) { return { d: "", m: "", y: "" }; }
+  }
+  function tick() {
+    var els = document.querySelectorAll("[data-mlclock]");
+    if (!els.length) return;
+    var t;
+    try { t = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: "Asia/Brunei" }).format(new Date()) + " BNT"; } catch (e) { t = new Date().toLocaleTimeString(); }
+    for (var i = 0; i < els.length; i++) els[i].textContent = t;
+  }
+  function buildMl() {
+    var auths = document.querySelectorAll(".auth:not([data-ml])");
+    for (var i = 0; i < auths.length; i++) {
+      var a = auths[i], card = a.querySelector(".auth-card");
+      if (!card) continue;
+      var L = curLang(a), now = new Date(), h = now.getHours();
+      var img = a.querySelector(".brand img"), bt = a.querySelector(".brand .bt") || a.querySelector(".brand span:last-child");
+      var tagEl = a.querySelector(".hero p.lead") || a.querySelector(".hero .hero-tag");
+      var hj = hijri(now);
+      var origBtns = a.querySelectorAll('.langsw button, [data-a="lang"]');
+      var greet = GREET[L][h < 12 ? 0 : h < 15 ? 1 : h < 19 ? 2 : 3];
+      var hero = document.createElement("div"); hero.className = "ml-hero";
+      hero.innerHTML = '<header class="ml-top"><span class="ml-crest"><img alt="" src="' + (img ? img.getAttribute("src") : "") + '"></span><h1></h1></header>' +
+        '<div class="ml-dates"><div class="ml-d"><b class="d1">' + now.getDate() + '</b><strong>' + MON[L][now.getMonth()] + " " + now.getFullYear() + '</strong><small>' + (L === "en" ? "Gregorian" : "Masihi") + '</small></div>' +
+        '<div class="ml-d hj"><b class="d2">' + hj.d + '</b><strong>' + hj.m + " " + hj.y + 'H</strong><small>' + (L === "en" ? "Hijri" : "Hijrah") + '</small></div></div>' +
+        '<div class="ml-row"><span class="ml-greet">' + greet + '</span><span class="ml-clock" data-mlclock></span></div><p class="ml-tag"></p>';
+      hero.querySelector("h1").textContent = bt ? bt.textContent : document.title;
+      if (tagEl) { var tc = tagEl.cloneNode(true); var brs = tc.querySelectorAll("br"); for (var q = 0; q < brs.length; q++) brs[q].replaceWith(document.createTextNode(" · ")); hero.querySelector(".ml-tag").textContent = tc.textContent; }
+      var panel = document.createElement("div"); panel.className = "ml-panel";
+      var seg = document.createElement("div"); seg.className = "ml-seg"; seg.setAttribute("role", "group");
+      [["en", "English"], ["ms", "Bahasa Melayu"]].forEach(function (x) {
+        var b = document.createElement("button"); b.type = "button"; b.textContent = x[1]; b.setAttribute("aria-pressed", L === x[0] ? "true" : "false");
+        b.addEventListener("click", function () {
+          if (L === x[0]) return;
+          for (var k = 0; k < origBtns.length; k++) {
+            var ob = origBtns[k];
+            if (ob.getAttribute("data-l") === x[0] || ob.getAttribute("data-a") === "lang") { ob.click(); break; }
+          }
+        });
+        seg.appendChild(b);
+      });
+      panel.appendChild(seg);
+      /* the old language button inside the iPad card is no longer needed */
+      var oldLang = card.querySelector('[data-a="lang"]');
+      if (oldLang) { var par = oldLang.closest("p") || oldLang; oldLang.style.display = "none"; if (par !== oldLang) par.style.display = "none"; }
+      card.classList.add("ml-card");
+      if (card.querySelector(".msbtn, [data-a=\"demologin\"]") && !card.querySelector(".ml-feat")) {
+        var old = card.querySelector(".feat"); if (old) old.remove();
+        var app = document.documentElement.getAttribute("data-app");
+        var T = app === "ipad"
+          ? { ms: ["Pilih tarikh", "Pilih sesi", "Hantar borang"], en: ["Pick a date", "Pick a session", "Send the form"] }
+          : { ms: ["Hantar aduan", "Jejaki status", "Terima makluman"], en: ["Report a problem", "Track progress", "Get updates"] };
+        var IC = ['<path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>', '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', '<path d="M5 12l4.5 4.5L19 7"/>'];
+        if (app !== "ipad") IC = ['<path d="M12 5v14M5 12h14"/>', '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>', '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/>'];
+        var f = document.createElement("div"); f.className = "ml-feat";
+        for (var z = 0; z < 3; z++) f.insertAdjacentHTML("beforeend", '<div><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + IC[z] + '</svg></i>' + T[L][z] + '</div>');
+        card.appendChild(f);
+        var sec = document.createElement("p"); sec.className = "ml-secure";
+        sec.textContent = L === "en" ? "Sign in securely with your school Microsoft account" : "Log masuk selamat dengan akaun Microsoft sekolah anda";
+        card.appendChild(sec);
+      }
+      panel.appendChild(card);
+      a.setAttribute("data-ml", "1"); a.id = "gate";
+      a.insertBefore(panel, a.firstChild); a.insertBefore(hero, a.firstChild);
+    }
+    tick();
+  }
+  setInterval(tick, 1000);
   function enhance() {
     paintMeta();
+    buildMl();
     var segs = document.querySelectorAll(".ml-panel");
     for (var i = 0; i < segs.length; i++) {
       var p = segs[i];
@@ -142,23 +227,16 @@
       if (seg) { p.insertBefore(row, seg); row.appendChild(seg); } else { p.insertBefore(row, p.firstChild); }
       addThemeButton(row);
     }
-    /* Helpdesk and iPad Leasing sign-in card */
-    var cards = document.querySelectorAll(".auth-card");
-    for (var j = 0; j < cards.length; j++) {
-      var c = cards[j];
-      if (document.querySelector(".u-theme")) continue;
-      var r2 = document.createElement("div");
-      r2.style.cssText = "display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:-8px 0 8px";
-      c.insertBefore(r2, c.firstChild);
-      addThemeButton(r2);
-    }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", enhance);
   else enhance();
   /* sign-in screens are sometimes built later by the site's own script */
   try {
-    var n = 0;
-    var mo = new MutationObserver(function () { if (++n > 400) { mo.disconnect(); return; } enhance(); });
-    document.addEventListener("DOMContentLoaded", function () { mo.observe(document.body, { childList: true, subtree: true }); setTimeout(function () { mo.disconnect(); }, 15000); });
+    var pending = false;
+    var mo = new MutationObserver(function () {
+      if (pending) return; pending = true;
+      setTimeout(function () { pending = false; enhance(); }, 60);
+    });
+    document.addEventListener("DOMContentLoaded", function () { mo.observe(document.body, { childList: true, subtree: true }); });
   } catch (e) {}
 })();

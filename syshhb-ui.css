@@ -315,24 +315,10 @@ html:root:root:root body .kpis>div{padding:10px 12px !important}
 html:root:root:root body .strip,html:root:root:root body .strip-bar{background:var(--u-surface) !important}
 }
 
-/* ---------- 16. HELPDESK / IPAD SIGN-IN (same centred card as the other sites) ---------- */
+/* ---------- 16. HELPDESK / IPAD SIGN-IN (built into the shared .ml-* sign-in by syshhb-ui.js) ---------- */
 @media screen{
-html:root:root:root body .auth{display:flex !important;flex-direction:column !important;align-items:center;justify-content:flex-start;grid-template-columns:none !important;min-height:100vh;background:var(--u-bg) !important;background-image:none !important;color:var(--u-ink) !important}
-html:root:root:root body .auth>.hero{position:static !important;width:100% !important;min-height:0 !important;height:auto !important;background:none !important;background-image:none !important;border:0 !important;box-shadow:none !important;padding:40px 20px 0 !important;display:flex !important;flex-direction:column;align-items:center;justify-content:center;gap:0 !important;overflow:visible !important;flex:none !important}
-html:root:root:root body .auth>.hero>*:not(.brand){display:none !important}
-html:root:root:root body .auth>.hero::before,html:root:root:root body .auth>.hero::after{display:none !important}
-html:root:root:root body .auth>.hero .brand{display:flex !important;flex-direction:column;align-items:center;gap:10px !important;color:var(--u-ink) !important;font-size:18px !important;font-weight:700 !important;padding:0 !important;margin:0 !important;text-align:center}
-html:root:root:root body .auth>.hero .brand .mark{width:64px !important;height:64px !important;border:1px solid var(--u-line) !important;background:#fff !important;box-shadow:none !important}
-html:root:root:root body .auth>.hero .brand .bt,html:root:root:root body .auth>.hero .brand span{color:var(--u-ink) !important}
-html:root:root:root body .auth-side{position:static !important;width:100% !important;background:none !important;background-image:none !important;padding:20px !important;display:flex !important;justify-content:center;align-items:flex-start;flex:1 1 auto !important;min-height:0 !important}
-html:root:root:root body .auth-card{background:var(--u-surface) !important;background-image:none !important;color:var(--u-ink) !important;border:1px solid var(--u-line) !important;border-radius:14px !important;box-shadow:var(--u-shadow) !important;width:100% !important;max-width:420px !important;padding:24px !important;overflow:hidden}
-html:root:root:root body .auth-card::before,html:root:root:root body .auth-card::after{display:none !important}
-html:root:root:root body .auth-card h2,html:root:root:root body .auth-card .auth-h{color:var(--u-ink) !important;font-size:20px !important;font-weight:700 !important}
-html:root:root:root body .auth-card p,html:root:root:root body .auth-card .mut,html:root:root:root body .auth-card .hint,html:root:root:root body .auth-card small,html:root:root:root body .auth-card label{color:var(--u-muted) !important}
-html:root:root:root body .auth-card label{font-weight:700;color:var(--u-ink) !important}
-html:root:root:root body .auth-card b{color:var(--u-ink)}
-html:root:root:root body .auth-card button:not(.pri):not(.primary):not(.msbtn){background:var(--u-surface) !important;color:var(--u-ink) !important;border:1px solid var(--u-line2) !important;border-radius:8px !important;font-weight:600}
-html:root:root:root body .auth-card button.pri,html:root:root:root body .auth-card button.primary{background:var(--u-accent) !important;color:var(--u-accent-ink) !important;border:1px solid var(--u-accent) !important;border-radius:8px !important}
+html:root:root:root body .auth[data-ml]>.hero,html:root:root:root body .auth[data-ml]>.auth-side,html:root:root:root body .auth[data-ml]>.langsw{display:none !important}
+html:root:root:root body .auth[data-ml] .ml-card.auth-card{max-width:none !important;width:auto !important}
 }
 
 /* ---------- 17. IPAD LEASING INTERIOR ---------- */
@@ -386,8 +372,21 @@ html:root:root:root body :is(.ml-err,#authStatus,.ld-sub,.ml-card .err){color:va
 html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-secure svg,html:root:root:root body .ml-secure svg{width:14px !important;height:14px !important;max-width:14px !important;flex:none;vertical-align:-2px;margin-right:6px}
 html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) #retryBtn,html:root:root:root body #retryBtn{margin-top:12px !important;display:block;width:100%}
 }
-@media screen and (max-width:860px){
-html:root:root:root body .auth-side{flex-direction:column !important;align-items:center !important;padding:12px !important}
-html:root:root:root body .auth-side .langsw,html:root:root:root body .auth .langsw{position:static !important;align-self:flex-end;margin:0 0 10px !important;width:auto !important}
-html:root:root:root body .auth-card{max-width:100% !important}
+
+/* ---------- 19. HELPDESK / IPAD SIGN-IN FIXES ---------- */
+@media screen{
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate){justify-content:flex-start !important;overflow-y:auto !important;padding-top:28px !important;padding-bottom:28px !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-hero{margin-top:auto !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-panel{margin-bottom:auto !important}
+html:root:root:root body #gate .ml-top{border:0 !important;background:none !important;box-shadow:none !important;padding:0 !important;border-radius:0 !important;position:static !important}
+html:root:root:root body #gate .ml-top::before,html:root:root:root body #gate .ml-top::after{display:none !important}
+html:root:root:root body #gate.auth .ml-card.auth-card h2,html:root:root:root body #gate.auth .ml-card .auth-h{font-size:22px !important;margin:0 0 6px !important}
+html:root:root:root body #gate.auth .ml-card.auth-card p{margin:0 0 14px !important;line-height:1.5}
+html:root:root:root body #gate.auth .ml-card.auth-card .ml-secure{margin:14px 0 0 !important}
+html:root:root:root body #gate.auth .ml-card.auth-card label{display:block;margin:0 0 6px}
+}
+@media screen{
+html:root:root:root body #gate .ml-crest{overflow:hidden !important;border-radius:50% !important;background:#fff !important;padding:0 !important}
+html:root:root:root body #gate .ml-crest img{width:100% !important;height:100% !important;object-fit:contain !important;border-radius:50% !important;margin:0 !important;position:static !important;transform:none !important;border:0 !important}
+html:root:root:root body #gate.auth .ml-card.auth-card :is(.fld,.field,.row){margin-bottom:12px}
 }
