@@ -1,0 +1,393 @@
+/* ==========================================================================
+   SYSHHB UI  v1  -  one shared look for every SYSHHB website
+   GitBook-style: clean, flat, Arial, light and dark, works on phone first.
+
+   HOW TO USE
+   1. Put syshhb-ui.js and syshhb-ui.css in the site folder (same files in every site).
+   2. In index.html:  <script src="syshhb-ui.js"></script> in <head> BEFORE any other script,
+      and <link rel="stylesheet" href="syshhb-ui.css"> AFTER the site's own CSS.
+   3. Set  <html data-app="portal|helpdesk|ipad|inventory|map|purchase|docs">.
+   To change the look of ALL sites, edit the variables in section 1 and copy this file to every site.
+   ========================================================================== */
+
+/* ---------- 1. DESIGN TOKENS ---------- */
+:root{
+  --u-bg:#F6F7F6;          /* page */
+  --u-surface:#FFFFFF;     /* cards, sidebar, top bar */
+  --u-surface2:#F1F4F2;    /* inputs, hover */
+  --u-ink:#18211D;         /* main text */
+  --u-muted:#5B6862;       /* secondary text */
+  --u-line:#E1E6E3;        /* borders */
+  --u-line2:#CBD3CE;       /* stronger borders */
+  --u-accent:#1B7A3A;      /* brand green */
+  --u-accent-ink:#FFFFFF;
+  --u-accent-soft:#E6F2E9;
+  --u-danger:#C0392B;  --u-danger-soft:#FBEAE8;
+  --u-warn:#9A6200;    --u-warn-soft:#FFF3D6;
+  --u-info:#2160C4;    --u-info-soft:#E7EEFB;
+  --u-shadow:0 1px 2px rgba(16,24,20,.06);
+  --u-shadow-pop:0 10px 30px rgba(16,24,20,.16);
+  --u-radius:10px;
+  --u-font:Arial,"Helvetica Neue",Helvetica,sans-serif;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --u-bg:#0D1210; --u-surface:#141B17; --u-surface2:#1B241F; --u-ink:#E8EEEA; --u-muted:#9AA7A0;
+  --u-line:#26312B; --u-line2:#364339; --u-accent:#4FC17E; --u-accent-ink:#06150C; --u-accent-soft:#17291E;
+  --u-danger:#F08A7E; --u-danger-soft:#2E1916; --u-warn:#E6B04A; --u-warn-soft:#2E2410;
+  --u-info:#7DA8F2; --u-info-soft:#16233B;
+  --u-shadow:0 1px 2px rgba(0,0,0,.4); --u-shadow-pop:0 12px 34px rgba(0,0,0,.55);
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]):not([data-theme="dark"]){
+    --u-bg:#0D1210; --u-surface:#141B17; --u-surface2:#1B241F; --u-ink:#E8EEEA; --u-muted:#9AA7A0;
+    --u-line:#26312B; --u-line2:#364339; --u-accent:#4FC17E; --u-accent-ink:#06150C; --u-accent-soft:#17291E;
+    --u-danger:#F08A7E; --u-danger-soft:#2E1916; --u-warn:#E6B04A; --u-warn-soft:#2E2410;
+    --u-info:#7DA8F2; --u-info-soft:#16233B; color-scheme:dark;
+  }
+}
+
+/* Feed the tokens into the variable names the sites already use, so every old rule recolours itself. */
+html:root:root,html:root:root[data-theme="dark"],html:root:root[data-theme="light"]{
+  /* template shell (portal, map, inventory, purchase tracker, document library) */
+  --bg:var(--u-bg); --surface:var(--u-surface); --ink:var(--u-ink); --muted:var(--u-muted); --line:var(--u-line);
+  --field:var(--u-surface2); --accent:var(--u-accent); --accent-ink:var(--u-accent-ink); --danger:var(--u-danger);
+  --done:var(--u-accent); --done-soft:var(--u-accent-soft); --now:var(--u-warn); --now-soft:var(--u-warn-soft);
+  --todo:var(--u-line2); --gold:var(--u-warn); --gold-ink:var(--u-surface); --band:var(--u-surface); --band-2:var(--u-surface2);
+  --page-bg:var(--u-bg);
+  /* helpdesk */
+  --text:var(--u-ink); --surface2:var(--u-surface2); --brand:var(--u-accent); --brand-ink:var(--u-accent-ink);
+  --nav:var(--u-surface); --nav-text:var(--u-ink); --nav-active:var(--u-accent-soft);
+  --sun:var(--u-warn); --moon:var(--u-accent);
+  --f-display:var(--u-font); --f-body:var(--u-font);
+  /* map / others */
+  --p-font:var(--u-font); --display:var(--u-font); --body:var(--u-font); --font:var(--u-font);
+}
+
+/* ---------- 2. FONT: ARIAL EVERYWHERE ---------- */
+@media screen{
+  html,body,button,input,select,textarea,table,th,td,h1,h2,h3,h4,h5,h6,p,a,li,label,span,div,small,b,strong,i,em,
+  code,kbd,pre,dialog,option,svg text,svg tspan{font-family:var(--u-font) !important}
+}
+*,*::before,*::after{letter-spacing:normal}
+h1,h2,h3,.pg-head h2,.hc-title h1{letter-spacing:-.01em}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{background:var(--u-bg) !important;color:var(--u-ink);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+::selection{background:var(--u-accent-soft);color:var(--u-ink)}
+:focus-visible{outline:2px solid var(--u-accent) !important;outline-offset:2px}
+a{color:var(--u-accent)}
+hr{border:0;border-top:1px solid var(--u-line)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--u-line2);border-radius:10px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:var(--u-muted);background-clip:content-box;border:2px solid transparent}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- 3. SIDEBAR (the left menu) ---------- */
+html:root:root:root body aside.hero{background:var(--u-surface) !important;color:var(--u-ink) !important;border-right:1px solid var(--u-line) !important;border-bottom:0 !important;box-shadow:none !important;border-radius:0 !important;background-image:none !important}
+html:root:root:root body aside.hero::before,html:root:root:root body aside.hero::after{display:none !important}
+html:root:root:root body aside.hero .hero-in{padding:16px 12px 12px !important;background:none !important;gap:14px 10px !important}
+/* brand block: crest on the left, name beside it */
+html:root:root:root body aside.hero .crest{width:38px !important;height:38px !important;margin:0 !important;border:1px solid var(--u-line) !important;box-shadow:none !important;background:#fff !important;padding:2px;border-radius:50%}
+html:root:root:root body aside.hero .hero-txt{display:block !important;color:var(--u-ink) !important}
+html:root:root:root body aside.hero .hero-txt h1{font-size:14px !important;line-height:1.25 !important;font-weight:700 !important;color:var(--u-ink) !important;text-align:left !important;margin:0 !important}
+html:root:root:root body aside.hero .hero-txt h1 span{display:block !important;font-size:12px !important;font-weight:400 !important;color:var(--u-muted) !important}
+html:root:root:root body aside.hero .hero-txt .sub,html:root:root:root body aside.hero .hero-txt .org{color:var(--u-muted) !important}
+/* menu items */
+html:root:root:root body aside.hero .actions{gap:2px !important}
+html:root:root:root body aside.hero .nav-grp,html:root:root:root body .nav-grp{font-size:11px !important;font-weight:700 !important;letter-spacing:.06em !important;text-transform:uppercase;color:var(--u-muted) !important;margin:16px 10px 4px !important;padding:0 !important;opacity:1 !important}
+html:root:root:root body aside.hero .actions .btn,html:root:root:root body aside.hero .actions button{height:auto !important;min-height:36px;background:transparent !important;background-image:none !important;border:0 !important;border-radius:8px !important;color:var(--u-ink) !important;font-size:14px !important;font-weight:500 !important;padding:8px 10px !important;box-shadow:none !important;gap:10px !important;text-align:left;justify-content:flex-start;transition:background .12s,color .12s}
+html:root:root:root body aside.hero .actions .btn:hover,html:root:root:root body aside.hero .actions button:hover{background:var(--u-surface2) !important;color:var(--u-ink) !important;filter:none !important;transform:none !important}
+html:root:root:root body aside.hero .actions .btn.active,html:root:root:root body aside.hero .actions .btn[aria-current="page"],html:root:root:root body aside.hero .actions .btn[aria-pressed="true"],html:root:root:root body aside.hero .actions .btn.on{background:var(--u-accent-soft) !important;color:var(--u-accent) !important;font-weight:700 !important;box-shadow:none !important}
+html:root:root:root body aside.hero .actions .btn.active::before{color:var(--u-accent) !important}
+html:root:root:root body aside.hero .actions .btn::before{color:var(--u-muted);opacity:1 !important;filter:none !important}
+html:root:root:root body aside.hero .actions .btn:hover::before{color:var(--u-ink)}
+html:root:root:root body aside.hero .actions .btn svg,html:root:root:root body aside.hero .actions .btn img{opacity:.9}
+html:root:root:root body aside.hero .nbadge,html:root:root:root body aside.hero .badge,html:root:root:root body aside.hero .cnt{background:var(--u-surface2) !important;color:var(--u-muted) !important;border:1px solid var(--u-line);font-weight:700;border-radius:999px}
+html:root:root:root body aside.hero .actions .btn.active .nbadge{background:var(--u-accent) !important;color:var(--u-accent-ink) !important;border-color:var(--u-accent)}
+html:root:root:root body aside.hero .nav-foot{border-top:1px solid var(--u-line) !important;color:var(--u-muted) !important}
+html:root:root:root body aside.hero .me-chip b,html:root:root:root body aside.hero .nav-foot b{color:var(--u-ink) !important}
+html:root:root:root body aside.hero .me-chip small,html:root:root:root body aside.hero .nav-foot small{color:var(--u-muted) !important}
+html:root:root:root body .nav-backdrop{background:rgba(10,16,13,.45) !important}
+
+/* ---------- 4. TOP BAR (header card) ---------- */
+html:root:root:root body header.hero-card{background:var(--u-surface) !important;background-image:none !important;color:var(--u-ink) !important;border:1px solid var(--u-line) !important;border-radius:12px !important;box-shadow:var(--u-shadow) !important;padding:12px 16px !important;margin-bottom:20px}
+html:root:root:root body header.hero-card::before,html:root:root:root body header.hero-card::after{display:none !important}
+html:root:root:root body .hc-title h1{color:var(--u-ink) !important;font-size:16px !important;font-weight:700 !important;text-align:left !important}
+html:root:root:root body .hc-org{color:var(--u-muted) !important;font-size:13px !important;font-weight:400 !important;margin:2px 0 0 !important}
+html:root:root:root body .hc-pill{background:var(--u-surface2) !important;background-image:none !important;border:1px solid var(--u-line) !important;border-radius:10px !important;color:var(--u-ink) !important;box-shadow:none !important}
+html:root:root:root body .hc-pill small{color:var(--u-muted) !important}
+html:root:root:root body .hc-pill b{color:var(--u-ink) !important;font-weight:700}
+html:root:root:root body .hc-ico{background:var(--u-accent-soft) !important;color:var(--u-accent) !important}
+html:root:root:root body .hc-clock{background:var(--u-surface2) !important;border:1px solid var(--u-line) !important;border-radius:10px !important;color:var(--u-accent) !important}
+html:root:root:root body .hc-clock b{color:var(--u-ink) !important}
+html:root:root:root body .hc-clock b i{color:var(--u-accent) !important}
+html:root:root:root body .hc-clock small{color:var(--u-muted) !important}
+html:root:root:root body .hc-fmt{background:var(--u-surface) !important;border:1px solid var(--u-line) !important;color:var(--u-muted) !important;border-radius:6px}
+/* the small square tool buttons: menu, bell, language, theme, sign out */
+html:root:root:root body .hc-tools .btn,html:root:root:root body .hc-tools .theme-btn,html:root:root:root body .hc-tools .lang-sw button,html:root:root:root body .tb-btn,html:root:root:root body .hc-tools button{background:var(--u-surface) !important;background-image:none !important;color:var(--u-ink) !important;border:1px solid var(--u-line) !important;border-radius:8px !important;box-shadow:none !important;font-weight:700;filter:none !important}
+html:root:root:root body .hc-tools .btn:hover,html:root:root:root body .hc-tools .theme-btn:hover,html:root:root:root body .hc-tools .lang-sw button:hover,html:root:root:root body .tb-btn:hover,html:root:root:root body .hc-tools button:hover{background:var(--u-surface2) !important;border-color:var(--u-line2) !important}
+html:root:root:root body .hc-tools #btnBell::before,html:root:root:root body .hc-tools #msSignOut::before{background:var(--u-ink) !important}
+html:root:root:root body .hc-tools .theme-btn .i-sun{color:var(--u-warn) !important}
+html:root:root:root body .hc-tools .badge{background:var(--u-danger) !important;color:#fff !important}
+html:root:root:root body .lang-sw{background:var(--u-surface2) !important;border:1px solid var(--u-line) !important}
+html:root:root:root body .lang-sw button[aria-pressed="true"]{background:var(--u-accent) !important;color:var(--u-accent-ink) !important}
+
+/* ---------- 5. PAGE HEADINGS AND CARDS ---------- */
+html:root:root:root body .pg-head h2,html:root:root:root body h1.page-title{font-size:26px !important;font-weight:700 !important;color:var(--u-ink) !important;letter-spacing:-.015em}
+html:root:root:root body .pg-head p{color:var(--u-muted) !important;font-size:14px}
+html:root:root:root body .pg-date{color:var(--u-ink) !important}
+html:root:root:root body .pg-date small{color:var(--u-accent) !important}
+html:root:root:root body .pill-btn{background:var(--u-surface) !important;border:1px solid var(--u-line) !important;color:var(--u-ink) !important;border-radius:8px !important;box-shadow:none !important}
+html:root:root:root body .stat,html:root:root:root body .card,html:root:root:root body .panel,html:root:root:root body .box,html:root:root:root body .tile,html:root:root:root body .kpi,html:root:root:root body .line-overview,html:root:root:root body .sys,html:root:root:root body .gcard,html:root:root:root body section.card,html:root:root:root body .sheetbox{background:var(--u-surface) !important;background-image:none !important;border:1px solid var(--u-line) !important;border-radius:var(--u-radius) !important;box-shadow:var(--u-shadow) !important;color:var(--u-ink)}
+html:root:root:root body .line-overview{border-top:1px solid var(--u-line) !important}
+html:root:root:root body .stat::before{display:none !important}
+html:root:root:root body .stat:hover,html:root:root:root body .card:hover{transform:none !important;box-shadow:var(--u-shadow) !important;border-color:var(--u-line2) !important}
+html:root:root:root body .stat[aria-pressed="true"]{border-color:var(--u-accent) !important;box-shadow:inset 0 0 0 1px var(--u-accent) !important}
+html:root:root:root body .stat .v{font-weight:700 !important}
+html:root:root:root body .stat .l{color:var(--u-muted)}
+
+/* ---------- 6. BUTTONS ---------- */
+html:root:root:root body .btn,html:root:root:root body .mini,html:root:root:root body button.pri,html:root:root:root body button.sec,html:root:root:root body .pill-btn{font-family:var(--u-font) !important}
+html:root:root:root body .btn{background:var(--u-surface) !important;background-image:none !important;border:1px solid var(--u-line2) !important;color:var(--u-ink) !important;border-radius:8px !important;font-weight:600 !important;box-shadow:none !important;transition:background .12s,border-color .12s}
+html:root:root:root body .btn:hover{background:var(--u-surface2) !important;border-color:var(--u-muted) !important;filter:none !important}
+html:root:root:root body .btn.primary,html:root:root:root body .btn.gold,html:root:root:root body .btn.pri,html:root:root:root body button.pri{background:var(--u-accent) !important;border-color:var(--u-accent) !important;color:var(--u-accent-ink) !important}
+html:root:root:root body .btn.primary:hover,html:root:root:root body .btn.gold:hover,html:root:root:root body button.pri:hover{background:var(--u-accent) !important;filter:brightness(1.08) !important}
+html:root:root:root body .btn.danger{color:var(--u-danger) !important;border-color:var(--u-danger) !important;background:var(--u-surface) !important}
+html:root:root:root body .btn.danger.armed,html:root:root:root body .btn.danger:hover{background:var(--u-danger) !important;color:#fff !important;border-color:var(--u-danger) !important}
+html:root:root:root body .btn.ghost{background:transparent !important;border-color:transparent !important}
+html:root:root:root body .mini{background:var(--u-surface) !important;border:1px solid var(--u-line2) !important;border-radius:6px !important;color:var(--u-ink) !important}
+html:root:root:root body .mini.primary{background:var(--u-accent) !important;color:var(--u-accent-ink) !important;border-color:var(--u-accent) !important}
+
+/* ---------- 7. FORMS ---------- */
+html:root:root:root body input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),html:root:root:root body select,html:root:root:root body textarea{background:var(--u-surface) !important;color:var(--u-ink) !important;border:1px solid var(--u-line2) !important;border-radius:8px !important;box-shadow:none !important}
+html:root:root:root body input::placeholder,html:root:root:root body textarea::placeholder{color:var(--u-muted) !important;opacity:.85}
+html:root:root:root body input:focus,html:root:root:root body select:focus,html:root:root:root body textarea:focus{border-color:var(--u-accent) !important;box-shadow:0 0 0 3px var(--u-accent-soft) !important;outline:none !important}
+html:root:root:root body input[type=checkbox],html:root:root:root body input[type=radio]{accent-color:var(--u-accent)}
+html:root:root:root body label{color:var(--u-ink)}
+html:root:root:root body .top-search,html:root:root:root body .m-search{height:44px !important;border:1px solid var(--u-line2) !important;border-radius:10px !important;background:var(--u-surface) !important;box-shadow:none !important}
+html:root:root:root body .top-search:focus-within,html:root:root:root body .m-search:focus-within{border-color:var(--u-accent) !important;box-shadow:0 0 0 3px var(--u-accent-soft) !important}
+html:root:root:root body .top-search input,html:root:root:root body .m-search input{border:0 !important;background:none !important;box-shadow:none !important;border-radius:0 !important}
+html:root:root:root body .top-search kbd,html:root:root:root body .sb-search kbd{background:var(--u-surface2) !important;border:1px solid var(--u-line) !important;color:var(--u-muted) !important;border-radius:6px !important}
+html:root:root:root body .sb-search{background:var(--u-surface2) !important;border:1px solid var(--u-line) !important;border-radius:8px !important;color:var(--u-muted) !important;box-shadow:none !important;height:36px !important}
+html:root:root:root body .sb-search:hover{border-color:var(--u-line2) !important}
+
+/* ---------- 8. TABLES AND LISTS ---------- */
+html:root:root:root body table{border-collapse:collapse}
+html:root:root:root body th{background:var(--u-surface2) !important;color:var(--u-muted) !important;font-size:12px;font-weight:700;text-transform:none;letter-spacing:.02em;border-bottom:1px solid var(--u-line) !important}
+html:root:root:root body td{border-bottom:1px solid var(--u-line) !important;color:var(--u-ink)}
+html:root:root:root body tbody tr:hover td{background:var(--u-surface2)}
+html:root:root:root body .badge,html:root:root:root body .chip,html:root:root:root body .tag,html:root:root:root body .pill:not(.hc-pill){border-radius:999px}
+
+/* ---------- 9. DIALOGS, MENUS, NOTICES ---------- */
+html:root:root:root body dialog{background:var(--u-surface) !important;color:var(--u-ink) !important;border:1px solid var(--u-line) !important;border-radius:14px !important;box-shadow:var(--u-shadow-pop) !important}
+html:root:root:root body dialog::backdrop{background:rgba(10,16,13,.5)}
+html:root:root:root body .dlg-head,html:root:root:root body .ua-head,html:root:root:root body .gb-top{background:var(--u-surface) !important;border-bottom:1px solid var(--u-line) !important;border-top:0 !important}
+html:root:root:root body .note-panel,html:root:root:root body .menu,html:root:root:root body .pop,html:root:root:root body .drawer{background:var(--u-surface) !important;border:1px solid var(--u-line) !important;border-radius:12px !important;box-shadow:var(--u-shadow-pop) !important;color:var(--u-ink)}
+html:root:root:root body .np-head{background:var(--u-surface) !important;border-bottom:1px solid var(--u-line) !important}
+html:root:root:root body .toast,html:root:root:root body #toast,html:root:root:root body #toasts .t,html:root:root:root body .toasts > *{background:var(--u-ink) !important;color:var(--u-bg) !important;border-radius:10px !important;box-shadow:var(--u-shadow-pop) !important}
+html:root:root:root body .gb-note,html:root:root:root body .note,html:root:root:root body .callout{border-radius:8px}
+html:root:root:root body .gb-side{background:var(--u-surface) !important}
+html:root:root:root body .gb-side a.on{background:var(--u-accent-soft) !important;color:var(--u-accent) !important;box-shadow:none !important}
+html:root:root:root body .gb-main,html:root:root:root body .gb-body{background:var(--u-bg)}
+html:root:root:root body .gb-crumb{color:var(--u-accent)}
+html:root:root:root body .gb-search input{background:var(--u-surface2) !important}
+
+/* ---------- 10. BOTTOM TAB BAR (phones) ---------- */
+html:root:root:root body .bnav{background:var(--u-surface) !important;border-top:1px solid var(--u-line) !important;box-shadow:none !important}
+html:root:root:root body .bnav button{color:var(--u-muted) !important}
+html:root:root:root body .bnav button.on,html:root:root:root body .bnav button[aria-current],html:root:root:root body .bnav button.active{color:var(--u-accent) !important}
+
+/* ---------- 11. SIGN-IN SCREEN (same on every site) ---------- */
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate){position:fixed !important;inset:0 !important;z-index:200 !important;display:flex !important;flex-direction:column !important;align-items:center !important;justify-content:center !important;gap:18px !important;overflow:auto !important;padding:clamp(16px,4vw,32px) !important;background:var(--u-bg) !important;background-image:none !important;color:var(--u-ink) !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate)[hidden]{display:none !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-mark,html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-lines,html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-sp{display:none !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-hero{flex:none !important;width:min(440px,100%) !important;padding:0 !important;margin:0 !important;background:none !important;background-image:none !important;color:var(--u-ink) !important;display:flex !important;flex-direction:column !important;gap:14px !important;overflow:visible !important;justify-content:flex-start !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-top{display:flex !important;align-items:center !important;gap:12px !important;height:auto !important;margin:0 !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-crest{width:48px !important;height:48px !important;background:#fff !important;border:1px solid var(--u-line) !important;box-shadow:none !important;border-radius:50% !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-crest img{width:40px !important;height:40px !important;background:#fff}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-top h1{font-size:18px !important;font-weight:700 !important;color:var(--u-ink) !important;margin:0 !important;line-height:1.25 !important}
+/* date strip: two small chips instead of huge numbers */
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-dates{display:grid !important;grid-template-columns:1fr 1fr !important;gap:10px !important;margin:0 !important;padding:0 !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-d,html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-d.hj{display:grid !important;grid-template-columns:auto 1fr !important;column-gap:10px !important;align-items:center !important;padding:10px 12px !important;border:1px solid var(--u-line) !important;border-radius:10px !important;background:var(--u-surface) !important;min-width:0}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-d b{grid-row:1/3;font-size:28px !important;line-height:1 !important;font-weight:700 !important;letter-spacing:-.02em !important;color:var(--u-accent) !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-d .d2{color:var(--u-ink) !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-d strong{margin:0 !important;font-size:13px !important;font-weight:700 !important;color:var(--u-ink) !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-d small{margin:0 !important;font-size:12px !important;color:var(--u-muted) !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-row{display:flex !important;justify-content:space-between !important;align-items:baseline !important;margin:0 !important;padding:0 2px !important;color:var(--u-muted) !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-greet{font-size:14px !important;font-weight:700 !important;color:var(--u-ink) !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-clock{font-size:14px !important;font-weight:700 !important;color:var(--u-muted) !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-tag{display:block !important;margin:0 !important;padding:0 2px !important;font-size:14px !important;line-height:1.5 !important;color:var(--u-muted) !important;max-width:none !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-panel{flex:none !important;width:min(440px,100%) !important;padding:0 !important;margin:0 !important;background:none !important;display:flex !important;flex-direction:column !important;gap:12px !important;position:relative}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-seg{position:static !important;inset:auto !important;transform:none !important;align-self:flex-end !important;display:inline-flex !important;gap:2px !important;padding:3px !important;margin:0 !important;border:1px solid var(--u-line) !important;border-radius:10px !important;background:var(--u-surface) !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-seg button{padding:6px 14px !important;font-size:13px !important;font-weight:700 !important;border-radius:7px !important;background:none !important;color:var(--u-muted) !important;border:0 !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-seg button.on,html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-seg button[aria-pressed="true"]{background:var(--u-accent) !important;color:var(--u-accent-ink) !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-card{display:block !important;position:relative !important;padding:22px !important;border-radius:14px !important;background:var(--u-surface) !important;border:1px solid var(--u-line) !important;box-shadow:var(--u-shadow-pop) !important;color:var(--u-ink) !important;overflow:hidden}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-card::before{display:none !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-wel{display:block !important;margin:0 !important;font-size:22px !important;font-weight:700 !important;color:var(--u-ink) !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-sub{display:block !important;margin:4px 0 12px !important;font-size:14px !important;color:var(--u-muted) !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-use{margin:0 0 14px !important;font-size:14px !important;line-height:1.5 !important;color:var(--u-muted) !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-go{display:flex !important;align-items:center !important;justify-content:center !important;gap:10px !important;width:100% !important;height:44px !important;margin:0 !important;border-radius:8px !important;background:var(--u-accent) !important;background-image:none !important;color:var(--u-accent-ink) !important;border:0 !important;font-size:15px !important;font-weight:700 !important;box-shadow:none !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-go:hover{filter:brightness(1.08)}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-go svg{width:18px !important;height:18px !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-err{margin:0 0 12px !important;padding:10px 12px !important;border-radius:8px !important;background:var(--u-warn-soft) !important;color:var(--u-warn) !important;font-size:13px !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-feat{display:grid !important;grid-template-columns:repeat(3,1fr) !important;gap:8px !important;margin:16px 0 0 !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-feat > div{display:flex !important;flex-direction:column !important;align-items:center !important;gap:6px !important;padding:10px 6px !important;border:1px solid var(--u-line) !important;border-radius:10px !important;background:var(--u-surface2) !important;color:var(--u-ink) !important;font-size:12px !important;font-weight:600 !important;text-align:center}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-feat i{width:30px !important;height:30px !important;display:grid !important;place-items:center !important;border-radius:8px !important;background:var(--u-accent-soft) !important;color:var(--u-accent) !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-feat svg{width:16px !important;height:16px !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-secure{display:block !important;margin:14px 0 0 !important;font-size:12px !important;color:var(--u-muted) !important;text-align:center}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ld-sub{margin-top:6px;text-align:center;font-size:12px;color:var(--u-muted) !important}
+
+/* ---------- 12. LOADING SCREEN ---------- */
+html:root:root:root body #splash{background:var(--u-bg) !important;background-image:none !important;color:var(--u-ink) !important}
+html:root:root:root body #splash::before,html:root:root:root body #splash::after{display:none !important}
+html:root:root:root body #splash .sp-title{color:var(--u-ink) !important;font-size:18px !important;font-weight:700 !important}
+html:root:root:root body #splash .sp-org,html:root:root:root body #splash .sp-sub,html:root:root:root body #splash .sp-txt{color:var(--u-muted) !important}
+html:root:root:root body #splash .sp-halo,html:root:root:root body #splash .sp-arc{display:none !important}
+html:root:root:root body #splash .sp-logo{box-shadow:none !important;border:1px solid var(--u-line) !important;background:#fff !important}
+html:root:root:root body #splash .sp-meter{background:var(--u-line) !important;border-radius:99px;height:4px !important;box-shadow:none !important}
+html:root:root:root body #splash .sp-meter i{background:var(--u-accent) !important;background-image:none !important;border-radius:99px}
+
+/* ---------- 13. THEME + LANGUAGE CONTROLS ADDED BY syshhb-ui.js ---------- */
+.u-ctl{display:inline-flex;align-items:center;gap:8px}
+.u-ctl .u-lang{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--u-line);border-radius:10px;background:var(--u-surface)}
+.u-ctl .u-lang button{font:700 13px var(--u-font);padding:6px 12px;border:0;border-radius:7px;background:none;color:var(--u-muted);cursor:pointer}
+.u-ctl .u-lang button[aria-pressed="true"]{background:var(--u-accent);color:var(--u-accent-ink)}
+.u-ctl .u-theme{width:36px;height:36px;display:inline-grid;place-items:center;border:1px solid var(--u-line);border-radius:10px;background:var(--u-surface);color:var(--u-ink);cursor:pointer}
+.u-ctl .u-theme:hover,.u-ctl .u-lang button:hover{background:var(--u-surface2)}
+.u-ctl .u-theme svg{width:18px;height:18px}
+.u-ctl .u-theme .i-sun{display:none}
+:root[data-theme="dark"] .u-ctl .u-theme .i-sun{display:block}
+:root[data-theme="dark"] .u-ctl .u-theme .i-moon{display:none}
+.u-ctl-fixed{position:fixed;top:12px;right:12px;z-index:300}
+
+/* ---------- 14. PRINT: leave forms and reports as they are ---------- */
+@media print{
+  html body{background:#fff !important;color:#000 !important}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;animation-duration:.01ms !important}}
+
+/* ---------- 15. HELPDESK / IPAD SHELL (nav.nav + header.top .pghd) ---------- */
+@media screen{
+html:root:root:root body nav.nav{background:var(--u-surface) !important;background-image:none !important;color:var(--u-ink) !important;border-right:1px solid var(--u-line) !important;border-top:0;box-shadow:none !important}
+html:root:root:root body nav.nav .brand,html:root:root:root body nav.nav .mark{color:var(--u-ink) !important}
+html:root:root:root body nav.nav .nv-sec-h{font-size:11px !important;font-weight:700 !important;letter-spacing:.06em !important;text-transform:uppercase;color:var(--u-muted) !important;margin:16px 10px 4px !important;padding:0 !important}
+html:root:root:root body nav.nav .nv{background:transparent !important;background-image:none !important;border:0 !important;border-radius:8px !important;color:var(--u-ink) !important;font-size:14px !important;font-weight:500 !important;padding:8px 10px !important;margin:0 !important;box-shadow:none !important;gap:10px !important;min-height:36px;text-shadow:none !important}
+html:root:root:root body nav.nav .nv:hover{background:var(--u-surface2) !important}
+html:root:root:root body nav.nav .nv svg{color:var(--u-muted) !important;stroke:currentColor}
+html:root:root:root body nav.nav .nv.on,html:root:root:root body nav.nav .nv[aria-current="page"],html:root:root:root body nav.nav a.on{background:var(--u-accent-soft) !important;color:var(--u-accent) !important;font-weight:700 !important;box-shadow:none !important;border:0 !important}
+html:root:root:root body nav.nav .nv.on svg{color:var(--u-accent) !important}
+html:root:root:root body nav.nav .nv.nv-new{background:var(--u-accent) !important;color:var(--u-accent-ink) !important;font-weight:700 !important;margin:8px 0 !important}
+html:root:root:root body nav.nav .nv.nv-new svg{color:var(--u-accent-ink) !important}
+html:root:root:root body nav.nav .who{border-top:1px solid var(--u-line) !important;color:var(--u-muted) !important}
+html:root:root:root body nav.nav .who b,html:root:root:root body nav.nav .whoname{color:var(--u-ink) !important}
+html:root:root:root body header.top{background:transparent !important;border:0 !important;box-shadow:none !important}
+html:root:root:root body header.top .pghd,html:root:root:root body header.pghd{background:var(--u-surface) !important;background-image:none !important;color:var(--u-ink) !important;border:1px solid var(--u-line) !important;border-radius:12px !important;box-shadow:var(--u-shadow) !important;padding:12px 16px !important}
+html:root:root:root body .pghd::before,html:root:root:root body .pghd::after{display:none !important}
+html:root:root:root body .pghd .ph-title,html:root:root:root body .pghd .ph-h,html:root:root:root body .pghd h1{color:var(--u-ink) !important;font-size:16px !important;font-weight:700 !important;text-shadow:none !important}
+html:root:root:root body .pghd .ph-sub,html:root:root:root body .pghd .ph-tx small{color:var(--u-muted) !important;font-size:13px !important;font-weight:400 !important;text-shadow:none !important}
+html:root:root:root body .pghd .ph-card,html:root:root:root body .pghd .ph-clock{background:var(--u-surface2) !important;background-image:none !important;border:1px solid var(--u-line) !important;border-radius:10px !important;color:var(--u-ink) !important;box-shadow:none !important;backdrop-filter:none !important}
+html:root:root:root body .pghd .ph-card *,html:root:root:root body .pghd .ph-clock *{color:inherit !important;text-shadow:none !important}
+html:root:root:root body .pghd .ph-card small,html:root:root:root body .pghd .ph-card span:first-child{color:var(--u-muted) !important}
+html:root:root:root body .pghd .ph-clock{color:var(--u-accent) !important}
+html:root:root:root body .pghd .ph-clock span,html:root:root:root body .pghd .ph-clock b{color:var(--u-ink) !important}
+html:root:root:root body .pghd .ph-ic,html:root:root:root body .pghd .ph-card svg,html:root:root:root body .pghd .ph-clock svg{color:var(--u-accent) !important}
+html:root:root:root body .pghd .ph-btns .btn,html:root:root:root body .pghd .ph-btns button,html:root:root:root body .pghd .icon-btn,html:root:root:root body .pghd .lang-btn{background:var(--u-surface) !important;background-image:none !important;color:var(--u-ink) !important;border:1px solid var(--u-line) !important;border-radius:8px !important;box-shadow:none !important;font-weight:700;filter:none !important}
+html:root:root:root body .pghd .ph-btns button:hover{background:var(--u-surface2) !important}
+html:root:root:root body .pghd .ph-btns svg{color:var(--u-ink) !important}
+html:root:root:root body h1.pg-title,html:root:root:root body .page-h h1{color:var(--u-ink) !important;font-size:26px !important;font-weight:700 !important}
+html:root:root:root body .shell,html:root:root:root body #root,html:root:root:root body .content{background:transparent !important;background-image:none !important}
+html:root:root body:has(nav.nav){background:var(--u-bg) !important;background-image:none !important}
+@media screen and (min-width:861px){
+html:root:root:root body nav.nav .brand{display:flex !important;color:var(--u-ink) !important;font-size:14px !important;line-height:1.25;padding:2px 8px 12px !important}
+html:root:root:root body nav.nav .brand .mark{width:38px !important;height:38px !important;border:1px solid var(--u-line) !important;background:#fff !important}
+html:root:root:root body nav.nav .brand .bt{color:var(--u-ink) !important}
+}
+@media screen and (max-width:860px){
+html:root:root:root body header.top .pghd{margin:10px 12px 0 !important;padding:10px 12px !important}
+html:root:root:root body .pghd .ph-dates{display:flex !important;flex-wrap:wrap;gap:8px !important;margin:8px 0 0 !important;padding:0 !important;width:auto !important;transform:none !important}
+html:root:root:root body .pghd .ph-card{flex:1 1 130px;min-width:0;margin:0 !important}
+html:root:root:root body .pghd .ph-clock{margin:8px 0 0 !important}
+html:root:root:root body h1.pg-title{padding:0 !important;margin:16px 14px 0 !important;font-size:22px !important;text-align:left !important}
+}
+html:root:root:root body header.top .pghd{box-sizing:border-box;width:auto !important;max-width:100% !important;margin:12px 16px 4px 0 !important}
+html:root:root:root body .kpis>div{padding:10px 12px !important}
+html:root:root:root body .strip,html:root:root:root body .strip-bar{background:var(--u-surface) !important}
+}
+
+/* ---------- 16. HELPDESK / IPAD SIGN-IN (same centred card as the other sites) ---------- */
+@media screen{
+html:root:root:root body .auth{display:flex !important;flex-direction:column !important;align-items:center;justify-content:flex-start;grid-template-columns:none !important;min-height:100vh;background:var(--u-bg) !important;background-image:none !important;color:var(--u-ink) !important}
+html:root:root:root body .auth>.hero{position:static !important;width:100% !important;min-height:0 !important;height:auto !important;background:none !important;background-image:none !important;border:0 !important;box-shadow:none !important;padding:40px 20px 0 !important;display:flex !important;flex-direction:column;align-items:center;justify-content:center;gap:0 !important;overflow:visible !important;flex:none !important}
+html:root:root:root body .auth>.hero>*:not(.brand){display:none !important}
+html:root:root:root body .auth>.hero::before,html:root:root:root body .auth>.hero::after{display:none !important}
+html:root:root:root body .auth>.hero .brand{display:flex !important;flex-direction:column;align-items:center;gap:10px !important;color:var(--u-ink) !important;font-size:18px !important;font-weight:700 !important;padding:0 !important;margin:0 !important;text-align:center}
+html:root:root:root body .auth>.hero .brand .mark{width:64px !important;height:64px !important;border:1px solid var(--u-line) !important;background:#fff !important;box-shadow:none !important}
+html:root:root:root body .auth>.hero .brand .bt,html:root:root:root body .auth>.hero .brand span{color:var(--u-ink) !important}
+html:root:root:root body .auth-side{position:static !important;width:100% !important;background:none !important;background-image:none !important;padding:20px !important;display:flex !important;justify-content:center;align-items:flex-start;flex:1 1 auto !important;min-height:0 !important}
+html:root:root:root body .auth-card{background:var(--u-surface) !important;background-image:none !important;color:var(--u-ink) !important;border:1px solid var(--u-line) !important;border-radius:14px !important;box-shadow:var(--u-shadow) !important;width:100% !important;max-width:420px !important;padding:24px !important;overflow:hidden}
+html:root:root:root body .auth-card::before,html:root:root:root body .auth-card::after{display:none !important}
+html:root:root:root body .auth-card h2,html:root:root:root body .auth-card .auth-h{color:var(--u-ink) !important;font-size:20px !important;font-weight:700 !important}
+html:root:root:root body .auth-card p,html:root:root:root body .auth-card .mut,html:root:root:root body .auth-card .hint,html:root:root:root body .auth-card small,html:root:root:root body .auth-card label{color:var(--u-muted) !important}
+html:root:root:root body .auth-card label{font-weight:700;color:var(--u-ink) !important}
+html:root:root:root body .auth-card b{color:var(--u-ink)}
+html:root:root:root body .auth-card button:not(.pri):not(.primary):not(.msbtn){background:var(--u-surface) !important;color:var(--u-ink) !important;border:1px solid var(--u-line2) !important;border-radius:8px !important;font-weight:600}
+html:root:root:root body .auth-card button.pri,html:root:root:root body .auth-card button.primary{background:var(--u-accent) !important;color:var(--u-accent-ink) !important;border:1px solid var(--u-accent) !important;border-radius:8px !important}
+}
+
+/* ---------- 17. IPAD LEASING INTERIOR ---------- */
+@media screen{
+html:root:root:root body .demo{background:var(--u-warn-soft) !important;border:1px solid var(--u-warn) !important;color:var(--u-ink) !important;border-radius:10px}
+html:root:root:root body .demo b{color:var(--u-ink) !important}
+html:root:root:root body .wrap,html:root:root:root body .page{background:transparent !important;background-image:none !important}
+html:root:root body:has(#wrap){background:var(--u-bg) !important;background-image:none !important;color:var(--u-ink) !important}
+html:root:root:root body #wrap nav.nav{margin:0 !important;border-radius:0 !important;border:0 !important;border-right:1px solid var(--u-line) !important;box-shadow:none !important;top:0 !important;height:100vh !important}
+html:root:root:root body #wrap nav.nav .mark{background:#fff !important;border:1px solid var(--u-line) !important;box-shadow:none !important;border-radius:50%}
+html:root:root:root body #wrap nav.nav .mark img{border-radius:50%}
+html:root:root:root body #wrap nav.nav .brand{color:var(--u-ink) !important}
+html:root:root:root body #wrap nav.nav .me,html:root:root:root body #wrap nav.nav .me b{color:var(--u-ink) !important}
+html:root:root:root body #wrap nav.nav .me span,html:root:root:root body #wrap nav.nav p{color:var(--u-muted) !important}
+html:root:root:root body #wrap nav.nav h6{font-size:11px !important;font-weight:700 !important;letter-spacing:.06em !important;text-transform:uppercase;color:var(--u-muted) !important;margin:16px 10px 4px !important}
+html:root:root:root body #wrap nav.nav>button,html:root:root:root body #wrap nav.nav>a{background:transparent !important;background-image:none !important;border:0 !important;border-radius:8px !important;color:var(--u-ink) !important;font-size:14px !important;font-weight:500 !important;padding:8px 10px !important;margin:0 !important;box-shadow:none !important;text-shadow:none !important;opacity:1 !important;text-align:left;display:flex;align-items:center;gap:8px;width:100%}
+html:root:root:root body #wrap nav.nav>button span,html:root:root:root body #wrap nav.nav>a span{color:inherit !important;opacity:1 !important}
+html:root:root:root body #wrap nav.nav>button:hover,html:root:root:root body #wrap nav.nav>a:hover{background:var(--u-surface2) !important}
+html:root:root:root body #wrap nav.nav>button.on{background:var(--u-accent-soft) !important;color:var(--u-accent) !important;font-weight:700 !important}
+html:root:root:root body .crumb,html:root:root:root body .crumb *{color:var(--u-muted) !important}
+html:root:root:root body .crumb span:last-child{color:var(--u-ink) !important;font-weight:700}
+html:root:root:root body #main h2{color:var(--u-ink) !important;font-size:26px !important;font-weight:700 !important}
+html:root:root:root body .howto>div{background:var(--u-surface) !important;border:1px solid var(--u-line) !important}
+html:root:root:root body .howto b{background:var(--u-accent) !important;color:var(--u-accent-ink) !important}
+html:root:root:root body .howto span{color:var(--u-muted) !important}
+html:root:root:root body .howto strong{color:var(--u-ink) !important}
+html:root:root:root body .mut,html:root:root:root body .howtip{color:var(--u-muted) !important}
+html:root:root:root body #main>button,html:root:root:root body #main .card>button,html:root:root:root body #main .btn,html:root:root:root body #main button.sec,html:root:root:root body .page button:not(.pri):not(.day):not(.burger):not(.icon-btn):not(.lang-btn){background:var(--u-surface) !important;background-image:none !important;color:var(--u-ink) !important;border:1px solid var(--u-line2) !important;border-radius:8px !important;font-weight:600 !important;box-shadow:none !important}
+html:root:root:root body .page button.pri,html:root:root:root body #main button.pri{background:var(--u-accent) !important;background-image:none !important;color:var(--u-accent-ink) !important;border:1px solid var(--u-accent) !important;border-radius:8px !important;box-shadow:none !important}
+html:root:root:root body .cal .h{background:var(--u-surface2) !important;color:var(--u-muted) !important;border:1px solid var(--u-line) !important;font-weight:700}
+html:root:root:root body .day{background:var(--u-surface) !important;background-image:none !important;border:1px solid var(--u-line) !important;color:var(--u-ink) !important;box-shadow:none !important}
+html:root:root:root body .day.ok{background:var(--u-accent-soft) !important;border-color:var(--u-accent) !important}
+html:root:root:root body .day.few,html:root:root:root body .day.mid,html:root:root:root body .day.low{background:var(--u-warn-soft) !important;border-color:var(--u-warn) !important}
+html:root:root:root body .day.full{background:var(--u-danger-soft) !important;border-color:var(--u-danger) !important}
+html:root:root:root body .day.off,html:root:root:root body .day:disabled{background:var(--u-surface2) !important;border-color:var(--u-line) !important;color:var(--u-muted) !important}
+html:root:root:root body .day.sel{outline:3px solid var(--u-accent) !important}
+html:root:root:root body .day .chip{background:var(--u-surface) !important;color:var(--u-ink) !important;border:1px solid var(--u-line) !important}
+html:root:root:root body .day .chip.ok{color:var(--u-accent) !important}
+html:root:root:root body .day .chip.few{color:var(--u-warn) !important}
+html:root:root:root body .day .chip.full{background:var(--u-danger) !important;border-color:var(--u-danger) !important;color:#fff !important}
+html:root:root:root body .tabs{background:var(--u-surface) !important;background-image:none !important;border-top:1px solid var(--u-line) !important;box-shadow:none !important}
+html:root:root:root body .tabs button{background:transparent !important;border:0 !important;color:var(--u-muted) !important;box-shadow:none !important}
+html:root:root:root body .tabs button.on{color:var(--u-accent) !important;background:var(--u-accent-soft) !important}
+html:root:root:root body #modal .box{background:var(--u-surface) !important;color:var(--u-ink) !important;border:1px solid var(--u-line) !important}
+html:root:root:root body .tbl,html:root:root:root body .tbl td,html:root:root:root body .tbl th{color:var(--u-ink)}
+}
+
+/* ---------- 18. SIGN-IN POLISH ---------- */
+@media screen{
+html:root:root:root body :is(.ml-err,#authStatus,.ld-sub,.ml-card .err){color:var(--u-warn) !important;opacity:1 !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-secure svg,html:root:root:root body .ml-secure svg{width:14px !important;height:14px !important;max-width:14px !important;flex:none;vertical-align:-2px;margin-right:6px}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) #retryBtn,html:root:root:root body #retryBtn{margin-top:12px !important;display:block;width:100%}
+}
+@media screen and (max-width:860px){
+html:root:root:root body .auth-side{flex-direction:column !important;align-items:center !important;padding:12px !important}
+html:root:root:root body .auth-side .langsw,html:root:root:root body .auth .langsw{position:static !important;align-self:flex-end;margin:0 0 10px !important;width:auto !important}
+html:root:root:root body .auth-card{max-width:100% !important}
+}
