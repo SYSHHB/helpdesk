@@ -201,6 +201,8 @@ html:root:root:root body .bnav button.on,html:root:root:root body .bnav button[a
 /* ---------- 11. SIGN-IN SCREEN (same on every site) ---------- */
 html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate){position:fixed !important;inset:0 !important;z-index:200 !important;display:flex !important;flex-direction:column !important;align-items:center !important;justify-content:center !important;gap:18px !important;overflow:auto !important;padding:clamp(16px,4vw,32px) !important;background:var(--u-bg) !important;background-image:none !important;color:var(--u-ink) !important}
 html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate)[hidden]{display:none !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate)[style*="display: none"],html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate)[style*="display:none"]{display:none !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate):is(.fade,.hide,.done,.hidden,.gone,.out){opacity:0 !important;visibility:hidden !important;pointer-events:none !important}
 html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-mark,html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-lines,html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-sp{display:none !important}
 html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-hero{flex:none !important;width:min(440px,100%) !important;padding:0 !important;margin:0 !important;background:none !important;background-image:none !important;color:var(--u-ink) !important;display:flex !important;flex-direction:column !important;gap:14px !important;overflow:visible !important;justify-content:flex-start !important}
 html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-top{display:flex !important;align-items:center !important;gap:12px !important;height:auto !important;margin:0 !important}
@@ -386,8 +388,8 @@ html:root:root:root body #gate.auth .ml-card.auth-card .ml-secure{margin:14px 0 
 html:root:root:root body #gate.auth .ml-card.auth-card label{display:block;margin:0 0 6px}
 }
 @media screen{
-html:root:root:root body #gate .ml-crest{overflow:hidden !important;border-radius:50% !important;background:#fff !important;padding:0 !important}
-html:root:root:root body #gate .ml-crest img{width:100% !important;height:100% !important;object-fit:contain !important;border-radius:50% !important;margin:0 !important;position:static !important;transform:none !important;border:0 !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-crest{overflow:hidden !important;border-radius:50% !important;background:#fff !important;padding:0 !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ml-crest img{width:100% !important;height:100% !important;object-fit:contain !important;border-radius:50% !important;margin:0 !important;position:static !important;transform:none !important;border:0 !important}
 html:root:root:root body #gate.auth .ml-card.auth-card :is(.fld,.field,.row){margin-bottom:12px}
 }
 
@@ -451,8 +453,8 @@ html:root:root:root body aside.hero .actions .btn.active::before{filter:none !im
 }
 
 /* ---------- 22. LOADING SCREEN (same on every site) ---------- */
-html:root:root:root :is(#splash,#uSplash){position:fixed !important;inset:0 !important;z-index:2147483000 !important;display:grid !important;place-items:center !important;transition:opacity .35s ease,visibility .35s ease}
-html:root:root:root :is(#splash,#uSplash).u-out{opacity:0 !important;visibility:hidden !important;pointer-events:none}
+html:root:root:root :is(#splash,#uSplash){position:fixed !important;inset:0 !important;z-index:2147483000 !important;place-items:center !important;transition:opacity .35s ease,visibility .35s ease}
+html:root:root:root :is(#splash,#uSplash):is(.u-out,.hide,.done,.hidden,.gone){opacity:0 !important;visibility:hidden !important;pointer-events:none}
 html:root:root:root :is(#splash,#uSplash) .sp-in{display:flex !important;flex-direction:column !important;align-items:center !important;text-align:center;gap:0 !important;padding:24px;max-width:360px;width:100%}
 html:root:root:root :is(#splash,#uSplash) .sp-logo{position:relative;width:84px !important;height:84px !important;border-radius:50% !important;overflow:hidden;display:grid;place-items:center;margin:0 0 18px !important;padding:0 !important}
 html:root:root:root :is(#splash,#uSplash) .sp-logo img{width:100% !important;height:100% !important;object-fit:contain;border-radius:50%;animation:none !important}
@@ -516,3 +518,14 @@ html[data-app="helpdesk"] body nav.nav .nv>*:not(svg){display:none !important}
 html[data-app="helpdesk"] body nav.nav .nv{justify-content:center !important;height:48px !important;padding:0 !important;border-radius:16px !important}
 html[data-app="helpdesk"] body nav.nav .nv svg{width:24px !important;height:24px !important}
 }
+/* ---------- 24. iPad desktop: full-width like Document Library ---------- */
+@media screen and (min-width:861px){
+html:root:root:root body #wrap .page>header.pghd,html:root:root:root body #wrap .page>.crumb,html:root:root:root body #wrap .page>main{max-width:none !important;width:100% !important;margin-left:0 !important;margin-right:0 !important}
+html:root:root:root body #wrap .page{padding:16px 24px 32px !important}
+html:root:root:root body #wrap .page>header.pghd{margin-top:0 !important;margin-bottom:18px !important}
+html:root:root:root body #wrap .page>.crumb{display:none !important}
+html:root:root:root body #wrap nav.nav .u-ic{display:inline-block;width:20px;text-align:center;margin-right:8px;filter:grayscale(1);opacity:.75;font-style:normal}
+html:root:root:root body #wrap nav.nav>button.on .u-ic{opacity:1}
+}
+html:root:root:root #uSplash{display:grid !important}
+html:root:root:root #login:not(.loading) #splash{display:none !important}

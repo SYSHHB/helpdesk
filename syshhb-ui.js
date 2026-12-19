@@ -225,6 +225,10 @@
       if (!bt) { bt = document.createElement("span"); bt.className = "bt"; br.appendChild(bt); }
       bt.innerHTML = "<b>SYSHHB IT</b><small>" + (app === "ipad" ? "iPad Leasing" : "Helpdesk") + "</small>";
     }
+    if (app === "ipad") {
+      var items = document.querySelectorAll("nav.nav>button>span:first-child:not(.u-ic)");
+      for (var i = 0; i < items.length; i++) items[i].className = "u-ic";
+    }
     var hd = document.querySelector(".pghd");
     if (hd && app === "ipad" && !hd.querySelector(".ph-clock")) {
       var c = document.createElement("div"); c.className = "ph-clock";
@@ -232,6 +236,36 @@
       hd.appendChild(c); tick();
     }
   }
+
+  /* ---- Sign-in safety net: clear a stale "interaction in progress" flag and offer a reset if loading hangs ---- */
+  (function () {
+    function keys(st) { var r = []; try { for (var i = 0; i < st.length; i++) r.push(st.key(i)); } catch (e) {} return r; }
+    function wipe(all) {
+      [window.localStorage, window.sessionStorage].forEach(function (st) {
+        keys(st).forEach(function (k) {
+          if (/interaction\.status/i.test(k) || (all && /^msal\.|\.request\.(params|origin)|msal\.\d/i.test(k))) { try { st.removeItem(k); } catch (e) {} }
+        });
+      });
+    }
+    var h = location.hash || "";
+    if (!/code=|state=|error=/.test(h)) wipe(false);
+    function visible(e) {
+      if (!e) return false;
+      var c = getComputedStyle(e);
+      return c.display !== "none" && c.visibility !== "hidden" && c.opacity !== "0";
+    }
+    setTimeout(function () {
+      var el = document.getElementById("splash");
+      var ld = document.getElementById("login");
+      var stuck = (el && visible(el) && (!ld || ld.classList.contains("loading"))) || (ld && ld.classList.contains("loading") && visible(ld));
+      if (!stuck) return;
+      var box = document.createElement("div");
+      box.style.cssText = "position:fixed;left:0;right:0;bottom:24px;z-index:2147483600;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 16px;text-align:center;font:13px Arial,sans-serif;color:#555";
+      box.innerHTML = '<span>' + (lang === "en" ? "Taking too long? Reset the sign-in and try again." : "Terlalu lama? Set semula log masuk dan cuba lagi.") + '</span><button type="button" style="font:700 14px Arial,sans-serif;padding:10px 18px;border-radius:8px;border:0;background:#1B7A3A;color:#fff;cursor:pointer">' + (lang === "en" ? "Reset and reload" : "Set semula dan muat semula") + '</button>';
+      box.querySelector("button").onclick = function () { wipe(true); location.replace(location.pathname); };
+      document.body.appendChild(box);
+    }, 15000);
+  })();
 
   /* ---- One loading screen for every site (Portal, Helpdesk, iPad Leasing get the same one the others use) ---- */
   (function () {
