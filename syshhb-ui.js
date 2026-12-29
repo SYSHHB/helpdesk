@@ -195,10 +195,10 @@
         var old = card.querySelector(".feat"); if (old) old.remove();
         var app = document.documentElement.getAttribute("data-app");
         var T = app === "ipad"
-          ? { ms: ["Pilih tarikh", "Pilih sesi", "Hantar borang"], en: ["Pick a date", "Pick a session", "Send the form"] }
+          ? { ms: ["Mohon peminjaman", "Jejaki permohonan", "Panduan penggunaan"], en: ["Request a loan", "Track your request", "Usage guidelines"] }
           : { ms: ["Hantar aduan", "Jejaki status", "Terima makluman"], en: ["Report a problem", "Track progress", "Get updates"] };
         var IC = ['<path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>', '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', '<path d="M5 12l4.5 4.5L19 7"/>'];
-        if (app !== "ipad") IC = ['<path d="M12 5v14M5 12h14"/>', '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>', '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/>'];
+        if (true) IC = app === "ipad" ? ['<path d="M12 5v14M5 12h14"/>', '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>', '<path d="M7 3h8l4 4v14H7zM14 3v5h5M10 13h6M10 17h6"/>'] : ['<path d="M12 5v14M5 12h14"/>', '<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>', '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/>'];
         var f = document.createElement("div"); f.className = "ml-feat";
         for (var z = 0; z < 3; z++) f.insertAdjacentHTML("beforeend", '<div><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + IC[z] + '</svg></i>' + T[L][z] + '</div>');
         card.appendChild(f);
@@ -283,6 +283,7 @@
     function ready() {
       if (document.readyState !== "complete") return false;
       if (app === "portal") return !!document.querySelector("main, .grid, .cards, #app *");
+      if (app === "ipad") return !!document.querySelector(".auth") || (!!document.querySelector("#wrap") && !document.getElementById("meter"));
       return !!document.querySelector(".auth, #wrap, nav.nav, .shell");
     }
     var iv = setInterval(function () {

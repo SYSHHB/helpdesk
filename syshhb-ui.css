@@ -543,3 +543,6 @@ html:root:root:root body .tabs>button{min-height:52px !important}
 html[data-app="ipad"] body .tabs>button>span:first-child{filter:grayscale(1);opacity:.8;font-size:20px !important}
 html[data-app="ipad"] body .tabs>button.on>span:first-child{filter:none;opacity:1}
 }
+html:root:root:root body #gate .ml-card p.sub{font-size:17px !important;margin:4px 0 0 !important;color:var(--u-muted) !important}
+html:root:root:root body #gate .ml-card .auth-h{font-size:24px !important}
+html:root body :is(#login,#msLogin,#authOverlay,#gate):is(#login,#msLogin,#authOverlay,#gate) .ld-sub{display:none !important}

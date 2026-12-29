@@ -4,7 +4,7 @@ if(window.__framed)return;
 /* ============ constants ============ */
 var STATUSES=[["open","Open"],["progress","In progress"],["hold","On hold"],["purchase","Waiting for Purchase"],["closed","Completed"]];
 var PRIORITIES=[["low","Low",1],["medium","Medium",2],["high","High",3],["urgent","Urgent",4]];
-var CATS=["Computer / Laptop","Monitor / Keyboard / Mouse / Headsets","Network / WiFi / LAN / Internet","Printer","Projector / Screen / Socket / Cable","Biztrack System (Finance Counter Only)","VM - Virtual Machine (Finance Counter Only)"];
+var CATS=["Computer / Laptop","Monitor / Keyboard / Mouse / Headsets","Network / WiFi / LAN / Internet","Printer","Projector / Screen / Socket / Cable","Biztrack System (Finance Counter Only)","VM - Virtual Machine (Finance Counter Only)","Telephone Line","SYAYASAN Email"];
 function normCat(c){return {"Network / WiFi / Lan / Internet":CATS[2],"Computer / laptop":CATS[0],"Computer / Laptop (Hak Milik Sekolah)":CATS[0],"Monitor / Keyboard / Mouse / Headsets (Hak Milik Sekolah)":CATS[1],"Network / Wi-Fi":CATS[2],"Printer / scanner":CATS[3],"Printer (Hak Milik Sekolah)":CATS[3],"Projector / Screen":CATS[4],"Projector / AV":CATS[4],"Projector / Projector Screen / Projector Socket / Projector Cable":CATS[4],"VM (Finance)":CATS[6],"Account / access":CATS[6],"Biztrack System (FINANCE COUNTER ONLY)":CATS[5],"VM - Virtual Machine (FINANCE COUNTER ONLY)":CATS[6]}[c]||c}
 var ROLES={user:"User",technician:"Technician",supervisor:"Supervisor",admin:"Admin"};
 var ACTIONS={"auth.login":"Signed in","auth.logout":"Signed out","auth.failed":"Failed sign-in","auth.register":"Registered",
@@ -2128,7 +2128,7 @@ var MS={
 "All #":"Semua #","Open #":"Terbuka #","In progress #":"Dalam tindakan #","On hold #":"Ditangguhkan #","Waiting for Purchase #":"Menunggu pembelian #","Resolved #":"Diselesaikan #","Completed #":"Selesai #","Closed #":"Selesai #",
 "Open: #":"Terbuka: #","In progress: #":"Dalam tindakan: #","On hold: #":"Ditangguhkan: #","Waiting for Purchase: #":"Menunggu pembelian: #","Resolved: #":"Diselesaikan: #","Completed: #":"Selesai: #","Closed: #":"Selesai: #",
 /* categories */
-"Computer / laptop":"Komputer / komputer riba","Network / Wi-Fi":"Rangkaian / Wi-Fi","Printer / scanner":"Pencetak / pengimbas","Projector / Screen":"Projektor / Skrin","VM (Finance)":"VM (Kewangan)","Other":"Lain-lain","Software":"Perisian",
+"Computer / laptop":"Komputer / komputer riba","Network / Wi-Fi":"Rangkaian / Wi-Fi","Printer / scanner":"Pencetak / pengimbas","Projector / Screen":"Projektor / Skrin","VM (Finance)":"VM (Kewangan)","Telephone Line":"Talian Telefon","SYAYASAN Email":"E-mel SYAYASAN","Other":"Lain-lain","Software":"Perisian",
 /* dashboard */
 "Needs attention":"Perlu perhatian","Open over 1 day, not attended":"Terbuka lebih 1 hari, belum ditangani","Active complaints with no technician":"Aduan aktif tanpa juruteknik","Past their expected completion":"Melepasi jangkaan siap","Urgent and still active":"Segera dan masih aktif",
 "Performance":"Prestasi","completed in 7 days":"selesai dalam 7 hari","hours average to resolve":"jam purata untuk selesai","days average to resolve":"hari purata untuk selesai","min average to resolve":"min purata untuk selesai","average time to resolve":"purata masa untuk selesai","completed in total":"selesai keseluruhan",
@@ -3000,6 +3000,7 @@ function catIcon(c){
  if(/computer|laptop/i.test(c))return "laptop";
  if(/network|wifi|wi-fi|lan|internet/i.test(c))return "wifi";
  if(/printer|scanner/i.test(c))return "print";
+ if(/telephone|phone|talian/i.test(c))return "wifi";
  if(/\bvm\b|virtual/i.test(c))return "server";
  if(/biztrack/i.test(c))return "chart";
  return "dots";
